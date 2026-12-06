@@ -132,8 +132,9 @@ policy attachments without recreating the pod.
   occurrences.
 - Network observation is by destination address, with no ports, protocols, or TLS/HTTP visibility. A
   destination is reported by address, plus the domain it was answered for when the DNS
-  snooper saw the pod receive that address in a plain UDP/53 answer (`destHost`, and the
-  finding's `target`).
+  snooper saw the pod receive that address in a plain UDP/53 answer to a query the pod sent
+  (`destHost`, and the finding's `target`). A name no policy lists only labels the finding: it
+  is never matched against a policy's domain values.
 - `dns` observation reads the question name out of UDP/53 queries and nothing else: no
   answers, no query types, no DNS over TLS, HTTPS, or TCP.
 - The per-cgroup open/exec path counter caps at 2048 distinct `(path, decision)` keys

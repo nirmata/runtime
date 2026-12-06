@@ -87,6 +87,39 @@ static __always_inline void snoop_answers(struct __sk_buff *skb, __u32 off,
     }
 }
 
+// Called from the egress program, before its own packet parsing.
+static __always_inline void record_dns_query(struct __sk_buff *skb)
+{
+    struct iphdr ip;
+    if (bpf_skb_load_bytes(skb, 0, &ip, sizeof(ip)) < 0)
+        return;
+    if ((ip.ihl_version >> 4) != 4 || ip.protocol != IPPROTO_UDP)
+        return;
+    __u32 ihl = (ip.ihl_version & 0x0f) * 4;
+    if (ihl < sizeof(ip))
+        return;
+
+    __be16 hdr[5];
+    if (bpf_skb_load_bytes(skb, ihl, hdr, sizeof(hdr)) < 0)
+        return;
+    if (bpf_ntohs(hdr[1]) != DNS_PORT)
+        return;
+
+    __u32 zero = 0;
+    __u8 *f = bpf_map_lookup_elem(&flags, &zero);
+    if (!f || !(*f & (1 << LEARNING_MODE)))
+        return;
+
+    // hdr: source port, dest port, udp length, udp checksum, dns id
+    struct dns_query_key qk = {
+        .resolver = ip.daddr,
+        .port = hdr[0],
+        .txid = hdr[4],
+    };
+    __u8 one = 1;
+    bpf_map_update_elem(&dns_pending, &qk, &one, BPF_ANY);
+}
+
 // Observation only: every path returns 1. A DNS answer this program cannot
 // parse must still reach the pod.
 SEC("cgroup_skb/ingress")
@@ -107,11 +140,11 @@ int cgroup_dns_ingress(struct __sk_buff *skb)
     if (ihl < sizeof(ip))
         return 1;
 
-    __be16 sport;
-    if (bpf_skb_load_bytes(skb, ihl, &sport, sizeof(sport)) < 0)
+    __be16 ports[2];
+    if (bpf_skb_load_bytes(skb, ihl, ports, sizeof(ports)) < 0)
         return 1;
     // udp, but not a dns packet
-    if (bpf_ntohs(sport) != DNS_PORT)
+    if (bpf_ntohs(ports[0]) != DNS_PORT)
         return 1;
 
     __u32 dns_off = ihl + 8;
@@ -146,6 +179,15 @@ int cgroup_dns_ingress(struct __sk_buff *skb)
     __u32 zero = 0;
     __u8 *f = bpf_map_lookup_elem(&flags, &zero);
     if (!f || !(*f & (1 << LEARNING_MODE)))
+        return 1;
+
+    // an off-path reply has to guess the resolver, the port and the id
+    struct dns_query_key qk = {
+        .resolver = ip.saddr,
+        .port = ports[1],
+        .txid = dns.id,
+    };
+    if (bpf_map_delete_elem(&dns_pending, &qk) != 0)
         return 1;
 
     // A random id needs no allocator shared across CPUs; the high bit keeps it

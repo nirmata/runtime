@@ -1035,11 +1035,15 @@ exception in shape — a program of its own, streamed rather than counted — an
 - **A destination is named only when the snooper learned it.** An observation carries a
   domain (`destHost`, and the finding's `target`) when the address came from a DNS answer the
   pod received: for a name some policy names, or for any name while a policy attached to the
-  pod observes it. Answers for names no policy names are kept per pod in a 512-name,
-  4096-address LRU, so under heavy resolution churn an older destination can fall back to its
-  address. Answers the snooper cannot see (DNS over TCP, TLS or HTTPS, IPv6 transport, AAAA
-  records, an address the pod learned some other way) leave the destination reported by
-  address alone (see [Limits of domain names](#limits-of-domain-names)).
+  pod observes it. A name no policy names is taken only from an answer whose resolver address,
+  port, and transaction id match a query the pod sent, and it only labels the finding: it is
+  never matched against a policy's domain values, in either mode, so a policy that allows
+  `x.com` still reports a connection the kernel could not tie to `x.com`. Those names are kept
+  per pod in LRU tables of about 256 names and 1024 addresses (approximate: the kernel's LRU
+  can evict before a table is full on nodes with many CPUs), so under heavy resolution churn an
+  older destination can fall back to its address. Answers the snooper cannot see (DNS over TCP,
+  TLS or HTTPS, IPv6 transport, AAAA records, an address the pod learned some other way) leave
+  the destination reported by address alone (see [Limits of domain names](#limits-of-domain-names)).
 - **Unsupported `network` targets are rejected, not skipped.** A name whose wire encoding
   exceeds 128 bytes and a pod's 257th distinct domain are accepted by the schema and refused
   when programmed, so they are reported per value through `TargetsValid=False`.

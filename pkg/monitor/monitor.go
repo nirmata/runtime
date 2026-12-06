@@ -379,7 +379,7 @@ func (m *Monitor) record(tp *trackedPolicy, behavior, target string, d decision,
 	}
 	switch behavior {
 	case BehaviorNetwork:
-		f.Net = &reporter.NetSummary{DestIP: ev.Net.DestIP.String(), DestHost: ev.Net.Domain}
+		f.Net = &reporter.NetSummary{DestIP: ev.Net.DestIP.String(), DestHost: destHost(ev.Net)}
 	case BehaviorOpen, BehaviorExec:
 		f.Process = &reporter.ProcessSummary{Comm: ev.Comm, Argv: argvString(ev)}
 	case BehaviorDNS:
@@ -407,10 +407,8 @@ func targetOf(ev runtimeevent.Event) (behavior, target string) {
 		if ev.Net == nil || !ev.Net.DestIP.IsValid() {
 			return "", ""
 		}
-		// The domain is the name the pod's own DNS answer gave for DestIP, as
-		// read by the egress snooper.
-		if ev.Net.Domain != "" {
-			return BehaviorNetwork, ev.Net.Domain
+		if host := destHost(ev.Net); host != "" {
+			return BehaviorNetwork, host
 		}
 		return BehaviorNetwork, ev.Net.DestIP.String()
 	case runtimeevent.KindOpen:
@@ -439,6 +437,15 @@ func targetOf(ev runtimeevent.Event) (behavior, target string) {
 		return BehaviorDNS, ev.DNS.QName
 	}
 	return "", ""
+}
+
+// destHost names a destination for the finding only. A policy-named domain
+// wins over a name the pod merely resolved; neither is evaluated here.
+func destHost(n *runtimeevent.NetFacts) string {
+	if n.Domain != "" {
+		return n.Domain
+	}
+	return n.ObservedHost
 }
 
 // argvString joins the observed command line for the finding's process summary.

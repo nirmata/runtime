@@ -22,8 +22,12 @@ type IPEventKey struct {
 	Addr     netip.Addr
 	Decision runtimeevent.KernelDecision
 	// Domain is already resolved: the kernel's numeric id is filter-local, so
-	// it never leaves this package. Empty when no domain was attributed.
+	// it never leaves this package. Empty when no policy-named domain was
+	// attributed.
 	Domain string
+	// ObservedDomain is the name an answer to the pod's own query gave for
+	// Addr when no policy names it. It must never reach a policy decision.
+	ObservedDomain string
 }
 
 // ipEventKernelKey mirrors `struct ip_event_key` in _cprog/maps.h. cilium/ebpf
@@ -126,29 +130,46 @@ func (e *EgressFilter) domainNamer() func(uint32) string {
 }
 
 // observedDomainNames inverts observed_domain_ids. A key that does not decode
-// is skipped: its observations keep their address, which is what they would
-// have carried before the name was seen.
+// is skipped, and so is an id two names drew at random: either way the
+// observation keeps its address rather than carrying a name that may be wrong.
 func (e *EgressFilter) observedDomainNames() map[uint32]string {
 	if e.bpfObjs == nil || e.bpfObjs.ObservedDomainIds == nil {
 		return nil
 	}
+	out, err := invertObservedDomainIDs(e.bpfObjs.ObservedDomainIds.Iterate())
+	if err != nil && e.logger != nil {
+		e.logger.Error(err, "reading resolved domain names; affected egress observations are reported by address")
+	}
+	return out
+}
+
+type domainIDIterator interface {
+	Next(key, value any) bool
+	Err() error
+}
+
+func invertObservedDomainIDs(it domainIDIterator) (map[uint32]string, error) {
 	out := make(map[uint32]string)
+	ambiguous := make(map[uint32]struct{})
 	var (
 		key domainKey
 		id  uint32
 	)
-	it := e.bpfObjs.ObservedDomainIds.Iterate()
 	for it.Next(&key, &id) {
 		name, err := decodeDomainKey(key)
 		if err != nil || name == "" {
 			continue
 		}
+		if _, dup := out[id]; dup {
+			ambiguous[id] = struct{}{}
+			continue
+		}
 		out[id] = name
 	}
-	if err := it.Err(); err != nil && e.logger != nil {
-		e.logger.Error(err, "reading resolved domain names; affected egress observations are reported by address")
+	for id := range ambiguous {
+		delete(out, id)
 	}
-	return out
+	return out, it.Err()
 }
 
 func readAndResetIPEvents(m *ebpf.Map, domainOf func(uint32) string) (map[IPEventKey]uint32, error) {
@@ -184,9 +205,14 @@ func readAndResetIPEvents(m *ebpf.Map, domainOf func(uint32) string) (map[IPEven
 }
 
 func eventKey(k ipEventKernelKey, domainOf func(uint32) string) IPEventKey {
-	return IPEventKey{
+	key := IPEventKey{
 		Addr:     keyAddr(k.Family, k.Daddr),
 		Decision: runtimeevent.KernelDecision(k.Decision),
-		Domain:   domainOf(k.DomainId),
 	}
+	if k.DomainId&observedDomainIDBit != 0 {
+		key.ObservedDomain = domainOf(k.DomainId)
+	} else {
+		key.Domain = domainOf(k.DomainId)
+	}
+	return key
 }

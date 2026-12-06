@@ -520,6 +520,59 @@ func TestHandleEvent_UnattributedKernelDenyForADomainIsCounted(t *testing.T) {
 	}
 }
 
+// A name the pod merely resolved labels the finding but is never matched: a
+// workload controls its own DNS answers, so an allowed name it can claim for
+// any address must not turn a violation into a pass.
+func TestHandleEvent_ObservedHostNamesTheFindingButIsNeverMatched(t *testing.T) {
+	for _, mode := range []string{compiler.ModeMonitor, compiler.ModeEnforce} {
+		t.Run(mode, func(t *testing.T) {
+			m, sink, mtx := testMonitor(t)
+			rp := monitorPolicy(t, "uid-n", "allow-x", pair([]string{"x.com"}, []string{"*"}), nil, nil)
+			rp.Mode = mode
+			if err := m.RuntimePolicyEvent(rp, events.EventTypeCreate); err != nil {
+				t.Fatalf("RuntimePolicyEvent: %v", err)
+			}
+
+			ev := netEvent("203.0.113.7")
+			ev.Net.ObservedHost = "x.com"
+			ev.KernelDenied = mode == compiler.ModeEnforce
+			m.HandleEvent(ev)
+
+			got := sink.all()
+			if len(got) != 1 {
+				t.Fatalf("expected one finding, got %d: %+v", len(got), got)
+			}
+			if got[0].Target != "x.com" || got[0].Net.DestHost != "x.com" || got[0].Net.DestIP != "203.0.113.7" {
+				t.Errorf("finding target=%q destHost=%q destIP=%q, want x.com, x.com, 203.0.113.7",
+					got[0].Target, got[0].Net.DestHost, got[0].Net.DestIP)
+			}
+			if got[0].Enforced != (mode == compiler.ModeEnforce) {
+				t.Errorf("Enforced = %v in %s mode", got[0].Enforced, mode)
+			}
+			if n := testutil.ToFloat64(mtx.EventsDropped.WithLabelValues(sinkName, reasonUnattributedKernelDeny)); n != 0 {
+				t.Errorf("kernel deny counted unattributed %v times; the address alone explains it", n)
+			}
+		})
+	}
+}
+
+// A policy-named domain is what the kernel decided on, so it names the
+// destination even when the pod's own answer carried a different name.
+func TestHandleEvent_PolicyDomainWinsOverObservedHost(t *testing.T) {
+	m, sink, _ := testMonitor(t)
+	if err := m.RuntimePolicyEvent(monitorPolicy(t, "uid-d", "d", pair(nil, []string{"*"}), nil, nil), events.EventTypeCreate); err != nil {
+		t.Fatalf("RuntimePolicyEvent: %v", err)
+	}
+	ev := netEventForDomain("203.0.113.7", "api.example.com")
+	ev.Net.ObservedHost = "cdn.example.net"
+	m.HandleEvent(ev)
+
+	got := sink.all()
+	if len(got) != 1 || got[0].Target != "api.example.com" || got[0].Net.DestHost != "api.example.com" {
+		t.Fatalf("findings = %+v, want one named api.example.com", got)
+	}
+}
+
 func TestHandleEvent_ExecFindingCarriesProcessSummary(t *testing.T) {
 	m, sink, _ := testMonitor(t)
 	if err := m.RuntimePolicyEvent(monitorPolicy(t, "uid-exec", "no-curl", nil, nil, pair(nil, []string{"/usr/bin/curl"})), events.EventTypeCreate); err != nil {

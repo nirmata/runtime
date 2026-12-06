@@ -13,6 +13,13 @@ import (
 	"github.com/cilium/ebpf"
 )
 
+type egressBlockDnsQueryKey struct {
+	_        structs.HostLayout
+	Resolver uint32
+	Port     uint16
+	Txid     uint16
+}
+
 type egressBlockDomainKey struct {
 	_    structs.HostLayout
 	Name [128]uint8
@@ -41,6 +48,7 @@ const (
 	egressBlockMapAllowedIps        = "allowed_ips"
 	egressBlockMapBannedDomains     = "banned_domains"
 	egressBlockMapBannedIps         = "banned_ips"
+	egressBlockMapDnsPending        = "dns_pending"
 	egressBlockMapDomainIds         = "domain_ids"
 	egressBlockMapFlags             = "flags"
 	egressBlockMapIpDomain          = "ip_domain"
@@ -106,6 +114,7 @@ type egressBlockMapSpecs struct {
 	AllowedIps        *ebpf.MapSpec `ebpf:"allowed_ips"`
 	BannedDomains     *ebpf.MapSpec `ebpf:"banned_domains"`
 	BannedIps         *ebpf.MapSpec `ebpf:"banned_ips"`
+	DnsPending        *ebpf.MapSpec `ebpf:"dns_pending"`
 	DomainIds         *ebpf.MapSpec `ebpf:"domain_ids"`
 	Flags             *ebpf.MapSpec `ebpf:"flags"`
 	IpDomain          *ebpf.MapSpec `ebpf:"ip_domain"`
@@ -145,6 +154,7 @@ type egressBlockMaps struct {
 	AllowedIps        *ebpf.Map `ebpf:"allowed_ips"`
 	BannedDomains     *ebpf.Map `ebpf:"banned_domains"`
 	BannedIps         *ebpf.Map `ebpf:"banned_ips"`
+	DnsPending        *ebpf.Map `ebpf:"dns_pending"`
 	DomainIds         *ebpf.Map `ebpf:"domain_ids"`
 	Flags             *ebpf.Map `ebpf:"flags"`
 	IpDomain          *ebpf.Map `ebpf:"ip_domain"`
@@ -160,6 +170,7 @@ func (m *egressBlockMaps) Close() error {
 		m.AllowedIps,
 		m.BannedDomains,
 		m.BannedIps,
+		m.DnsPending,
 		m.DomainIds,
 		m.Flags,
 		m.IpDomain,

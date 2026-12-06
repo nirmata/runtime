@@ -87,17 +87,33 @@ struct {
 
 struct {
     __uint(type, BPF_MAP_TYPE_LRU_HASH);
-    __uint(max_entries, 512);
+    __uint(max_entries, 256);
     __type(key, struct domain_key);
     __type(value, __u32);
 } observed_domain_ids SEC(".maps");
 
 struct {
     __uint(type, BPF_MAP_TYPE_LRU_HASH);
-    __uint(max_entries, 4096);
+    __uint(max_entries, 1024);
     __type(key, __u32);
     __type(value, __u32);
 } ip_observed_domain SEC(".maps");
+
+/* Network byte order throughout; 8 bytes with no padding. */
+struct dns_query_key {
+    __u32 resolver;
+    __u16 port;
+    __u16 txid;
+};
+
+/* Queries the observed pod sent, so an observed answer is only trusted when it
+ * replies to one of them. */
+struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __uint(max_entries, 256);
+    __type(key, struct dns_query_key);
+    __type(value, __u8);
+} dns_pending SEC(".maps");
 
 struct {
     __uint(type, BPF_MAP_TYPE_HASH);

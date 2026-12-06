@@ -73,6 +73,8 @@ static __always_inline void record_ip_event(const struct lpm_key *dst, __u32 dec
 SEC("cgroup_skb/egress")
 int cgroup_egress(struct __sk_buff *skb)
 {
+    record_dns_query(skb);
+
     void *data = (void *)(long)skb->data;
     void *data_end = (void *)(long)skb->data_end;
 

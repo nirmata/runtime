@@ -452,15 +452,24 @@ pods pointing at stale IP data.
 The same object carries a `cgroup_skb/ingress` DNS snooper (`_cprog/dns.c`) that reads A records out
 of UDP/53 answers. An answer for a policy-named domain (interned in `domain_ids`) maps each address
 to that domain's id in `ip_domain`, which is what domain allow/deny verdicts read. An answer for any
-other name is recorded only while the pod's `OBSERVE` flag is set, into a separate pair of LRU maps:
-`observed_domain_ids` (name to id, 512 entries) and `ip_observed_domain` (address to id, 4096
-entries). The snooper picks a name's id at random with the high bit set the first time it sees
-the name, so it needs no cross-CPU allocator and never collides with an interned id; a later
-answer for the same name reuses the stored id. The egress program consults
-`ip_observed_domain` only when `ip_domain` has no entry, and only to label the `ip_events` key:
-an observed name never reaches a verdict and never evicts an address from `ip_domain`.
-`ReadIPEvents` inverts both tables, so the event's `Domain`, and the finding's `destHost` and
-`target`, carry the name the pod resolved.
+other name is recorded only while the pod's `OBSERVE` flag is set, and only when it answers a query
+the pod sent: the egress program records each UDP/53 query's resolver address, source port, and
+transaction id in `dns_pending` (LRU, 256), and the snooper consumes the matching entry or ignores
+the answer. Matched answers go into a separate pair of LRU maps: `observed_domain_ids` (name to id,
+256) and `ip_observed_domain` (address to id, 1024). The snooper picks a name's id at random with the
+high bit set the first time it sees the name, so it needs no cross-CPU allocator and never collides
+with an interned id; a later answer for the same name reuses the stored id, and an id that two
+names drew is dropped when userspace inverts the table. LRU capacities are approximate, since the
+kernel keeps per-CPU free lists. The three maps are preallocated for every pod filter whether or
+not it is observed, about 130 KiB per pod.
+
+The egress program consults `ip_observed_domain` only when `ip_domain` has no entry, and only to
+label the `ip_events` key: an observed name never reaches a verdict and never evicts an address
+from `ip_domain`. `ReadIPEvents` returns it as `IPEventKey.ObservedDomain`, which becomes
+`NetFacts.ObservedHost`, separate from `NetFacts.Domain`. Monitor matches policies and attributes
+kernel denies on `Domain` alone; `ObservedHost` only fills `destHost` and `target` when no
+policy-named domain does, and it is not exposed to `monitorFilter` expressions. The policy-named
+path is unchanged and does not require a matching query.
 
 ### Application protocol (`pkg/egressmgr`, `pkg/bpf/protofilter`)
 

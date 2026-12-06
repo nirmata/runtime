@@ -255,3 +255,62 @@ func TestObservedDomainIDBitMatchesTheKernelDefine(t *testing.T) {
 		t.Errorf("interned ids reach the observed bit: maxDomains = %d", maxDomains)
 	}
 }
+
+type fakeDomainIDIterator struct {
+	keys []domainKey
+	ids  []uint32
+	i    int
+}
+
+func (f *fakeDomainIDIterator) Next(key, value any) bool {
+	if f.i >= len(f.keys) {
+		return false
+	}
+	*key.(*domainKey) = f.keys[f.i]
+	*value.(*uint32) = f.ids[f.i]
+	f.i++
+	return true
+}
+
+func (f *fakeDomainIDIterator) Err() error { return nil }
+
+// Two names that drew the same random id cannot be told apart, so neither is
+// used: an address is a better label than a name that may be the wrong one.
+func TestInvertObservedDomainIDsDropsAnIDTwoNamesShare(t *testing.T) {
+	key := func(name string) domainKey {
+		k, err := encodeDomainKey(name)
+		if err != nil {
+			t.Fatalf("encodeDomainKey(%q): %v", name, err)
+		}
+		return k
+	}
+	shared, own := observedDomainIDBit|7, observedDomainIDBit|9
+	it := &fakeDomainIDIterator{
+		keys: []domainKey{key("a.example"), key("b.example"), key("c.example")},
+		ids:  []uint32{shared, shared, own},
+	}
+
+	got, err := invertObservedDomainIDs(it)
+	if err != nil {
+		t.Fatalf("invertObservedDomainIDs: %v", err)
+	}
+	if diff := cmp.Diff(map[uint32]string{own: "c.example"}, got); diff != "" {
+		t.Errorf("inverted table (-want +got):\n%s", diff)
+	}
+}
+
+// An observed id fills ObservedDomain, never Domain: Domain is what policy
+// matching reads.
+func TestEventKeyKeepsObservedNamesOutOfDomain(t *testing.T) {
+	family, daddr := familyAddr(netip.MustParseAddr("192.0.2.55"))
+	namer := func(uint32) string { return "resolved.example" }
+
+	got := eventKey(ipEventKernelKey{Family: family, Daddr: daddr, DomainId: observedDomainIDBit | 3}, namer)
+	if got.Domain != "" || got.ObservedDomain != "resolved.example" {
+		t.Errorf("eventKey = %+v, want only ObservedDomain set", got)
+	}
+	got = eventKey(ipEventKernelKey{Family: family, Daddr: daddr, DomainId: 3}, namer)
+	if got.Domain != "resolved.example" || got.ObservedDomain != "" {
+		t.Errorf("eventKey = %+v, want only Domain set", got)
+	}
+}
