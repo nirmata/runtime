@@ -20,7 +20,7 @@
 ## Generated artifacts
 
 - [ ] `make verify-crds` passes, or this PR does not touch `api/v1alpha1`
-- [ ] `make verify-bpf` passes, or this PR does not touch `pkg/bpf/*/_cprog`
+- [ ] `make verify-bpf` passes, or this PR does not touch `bpf/`
 - [ ] A new BPF program has an entry in `test/e2e/bpfverify_test.go`, or this PR
       does not add one
 

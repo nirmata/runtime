@@ -29,7 +29,7 @@
 #     lsm-behavior takes a runner label as a workflow_dispatch input; point it
 #     at a qualifying runner to cover them. The two hook sets do not enforce
 #     identically -- see "An exec evaluates both chains" in docs/dev/DESIGN.md.
-#   * committed *_bpfel.o / *_bpfeb.o matching their _cprog sources: GATED
+#   * committed *_bpfel.o / *_bpfeb.o matching their bpf/ sources: GATED
 #     (bpf-object-drift recompiles the C with the pinned clang in
 #     hack/bpf-builder and fails on any byte difference; it asserts nothing
 #     about runtime behavior).

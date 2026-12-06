@@ -24,7 +24,7 @@ import (
 func TestIPEventKernelKeyMirrorsTheCStruct(t *testing.T) {
 	cFields := cStructFields(t, "ip_event_key")
 	if diff := cmp.Diff([]string{"family", "daddr[16]", "decision", "domain_id"}, cFields); diff != "" {
-		t.Fatalf("_cprog/maps.h struct ip_event_key fields changed (-want +got):\n%s", diff)
+		t.Fatalf("bpf/egressfilter/maps.h struct ip_event_key fields changed (-want +got):\n%s", diff)
 	}
 
 	typ := reflect.TypeOf(ipEventKernelKey{})
@@ -69,18 +69,18 @@ func TestIPEventsMapKeySizeMatchesTheGoKey(t *testing.T) {
 	}
 }
 
-// cStructFields returns the field names of a struct in _cprog/maps.h, in
+// cStructFields returns the field names of a struct in bpf/egressfilter/maps.h, in
 // declaration order.
 func cStructFields(t *testing.T, name string) []string {
 	t.Helper()
-	data, err := os.ReadFile("_cprog/maps.h")
+	data, err := os.ReadFile("../../../bpf/egressfilter/maps.h")
 	if err != nil {
-		t.Fatalf("reading _cprog/maps.h: %v", err)
+		t.Fatalf("reading bpf/egressfilter/maps.h: %v", err)
 	}
 	re := regexp.MustCompile(`(?s)struct\s+` + regexp.QuoteMeta(name) + `\s*\{(.*?)\}`)
 	m := re.FindSubmatch(data)
 	if m == nil {
-		t.Fatalf("struct %s not found in _cprog/maps.h", name)
+		t.Fatalf("struct %s not found in bpf/egressfilter/maps.h", name)
 	}
 
 	var fields []string
@@ -222,13 +222,13 @@ func TestReadEventsLostReportsUnloadedObjectsAsAnError(t *testing.T) {
 // TestEgressStatKeysMatchKernelEnum guards the Go stat key against the
 // committed BPF program, which cannot be regenerated on this host.
 func TestEgressStatKeysMatchKernelEnum(t *testing.T) {
-	data, err := os.ReadFile("_cprog/maps.h")
+	data, err := os.ReadFile("../../../bpf/egressfilter/maps.h")
 	if err != nil {
-		t.Fatalf("reading _cprog/maps.h: %v", err)
+		t.Fatalf("reading bpf/egressfilter/maps.h: %v", err)
 	}
 	m := regexp.MustCompile(`(?m)^\s*EGRESS_STAT_COUNT_MAP_FULL\s*=\s*(\d+)\s*,`).FindSubmatch(data)
 	if m == nil {
-		t.Fatal("EGRESS_STAT_COUNT_MAP_FULL not found in _cprog/maps.h")
+		t.Fatal("EGRESS_STAT_COUNT_MAP_FULL not found in bpf/egressfilter/maps.h")
 	}
 	if got, want := string(m[1]), strconv.FormatUint(uint64(egressStatCountMapFull), 10); got != want {
 		t.Errorf("EGRESS_STAT_COUNT_MAP_FULL = %s, Go egressStatCountMapFull = %s", got, want)

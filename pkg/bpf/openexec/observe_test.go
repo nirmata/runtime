@@ -205,13 +205,13 @@ func TestPathEventKeyLayout(t *testing.T) {
 // TestMaxPathLenMatchesKernelDefine guards the Go key width against the
 // committed BPF program, which cannot be regenerated on this host.
 func TestMaxPathLenMatchesKernelDefine(t *testing.T) {
-	data, err := os.ReadFile("_cprog/maps.h")
+	data, err := os.ReadFile("../../../bpf/openexec/maps.h")
 	if err != nil {
-		t.Fatalf("reading _cprog/maps.h: %v", err)
+		t.Fatalf("reading bpf/openexec/maps.h: %v", err)
 	}
 	m := regexp.MustCompile(`(?m)^#define\s+MAX_PATH_LEN\s+(\d+)\s*$`).FindSubmatch(data)
 	if m == nil {
-		t.Fatal("#define MAX_PATH_LEN not found in _cprog/maps.h")
+		t.Fatal("#define MAX_PATH_LEN not found in bpf/openexec/maps.h")
 	}
 	if got, want := string(m[1]), strconv.Itoa(maxPathLen); got != want {
 		t.Errorf("#define MAX_PATH_LEN = %s, Go maxPathLen = %s", got, want)
@@ -221,13 +221,13 @@ func TestMaxPathLenMatchesKernelDefine(t *testing.T) {
 // TestMaxPoliciesMatchesKernelDefine guards the Go slot-mask width against the
 // committed BPF program, which cannot be regenerated on this host.
 func TestMaxPoliciesMatchesKernelDefine(t *testing.T) {
-	data, err := os.ReadFile("_cprog/maps.h")
+	data, err := os.ReadFile("../../../bpf/openexec/maps.h")
 	if err != nil {
-		t.Fatalf("reading _cprog/maps.h: %v", err)
+		t.Fatalf("reading bpf/openexec/maps.h: %v", err)
 	}
 	m := regexp.MustCompile(`(?m)^#define\s+MAX_POLICIES\s+(\d+)\s*$`).FindSubmatch(data)
 	if m == nil {
-		t.Fatal("#define MAX_POLICIES not found in _cprog/maps.h")
+		t.Fatal("#define MAX_POLICIES not found in bpf/openexec/maps.h")
 	}
 	if got, want := string(m[1]), strconv.Itoa(maxPolicies); got != want {
 		t.Errorf("#define MAX_POLICIES = %s, Go maxPolicies = %s", got, want)
@@ -268,13 +268,13 @@ func TestReadEventsLostReportsUnavailableWithoutStatsMap(t *testing.T) {
 // TestPathStatKeysMatchKernelEnum guards the Go stat key against the committed
 // BPF program, which cannot be regenerated on this host.
 func TestPathStatKeysMatchKernelEnum(t *testing.T) {
-	data, err := os.ReadFile("_cprog/maps.h")
+	data, err := os.ReadFile("../../../bpf/openexec/maps.h")
 	if err != nil {
-		t.Fatalf("reading _cprog/maps.h: %v", err)
+		t.Fatalf("reading bpf/openexec/maps.h: %v", err)
 	}
 	m := regexp.MustCompile(`(?m)^\s*PATH_STAT_COUNT_MAP_FULL\s*=\s*(\d+)\s*,`).FindSubmatch(data)
 	if m == nil {
-		t.Fatal("PATH_STAT_COUNT_MAP_FULL not found in _cprog/maps.h")
+		t.Fatal("PATH_STAT_COUNT_MAP_FULL not found in bpf/openexec/maps.h")
 	}
 	if got, want := string(m[1]), strconv.FormatUint(uint64(pathStatCountMapFull), 10); got != want {
 		t.Errorf("PATH_STAT_COUNT_MAP_FULL = %s, Go pathStatCountMapFull = %s", got, want)

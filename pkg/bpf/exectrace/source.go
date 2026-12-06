@@ -16,7 +16,7 @@ import (
 	"github.com/go-logr/logr"
 )
 
-//go:generate go tool bpf2go -target bpfel execTrace ./_cprog/exec.bpf.c -- -I../include -I./_cprog
+//go:generate go tool bpf2go -target bpfel execTrace ../../../bpf/exectrace/exec.bpf.c -- -I../../../bpf/include -I../../../bpf/exectrace
 
 // SourceName is the name this source reports to the collector, and the value of
 // the `source` label on its ingest and drop metrics.
@@ -25,7 +25,7 @@ const SourceName = "exec-trace"
 // defaultStatInterval is used when New is given a non-positive interval.
 const defaultStatInterval = 10 * time.Second
 
-// statNames is indexed by the `enum exec_stat` values in _cprog/maps.h.
+// statNames is indexed by the `enum exec_stat` values in bpf/exectrace/maps.h.
 var statNames = [...]string{"argvOverflow", "ringbufFull", "argvUnreadable"}
 
 const statCount = len(statNames)

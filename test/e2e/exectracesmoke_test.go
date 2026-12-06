@@ -53,7 +53,7 @@ func selfCgroupID(t *testing.T) uint64 {
 // TestBPFExecTraceReportsArgv loads and attaches the committed exectrace object
 // and asserts that a real execve in an admitted cgroup arrives decoded, with the
 // argv the kernel actually recorded. Synthetic bytes cannot make that assertion:
-// the layout agreement between _cprog/maps.h and decode.go is only proven by a
+// the layout agreement between bpf/exectrace/maps.h and decode.go is only proven by a
 // record the kernel itself wrote.
 func TestBPFExecTraceReportsArgv(t *testing.T) {
 	requireBPFCapableHost(t)

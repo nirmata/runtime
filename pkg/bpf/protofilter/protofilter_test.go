@@ -25,9 +25,9 @@ func newUnloadedFilter() *ProtoFilter {
 // TestDefinesMatchKernelHeader guards against the Go constants drifting from
 // the committed BPF program, which cannot be regenerated here.
 func TestDefinesMatchKernelHeader(t *testing.T) {
-	data, err := os.ReadFile("_cprog/maps.h")
+	data, err := os.ReadFile("../../../bpf/protofilter/maps.h")
 	if err != nil {
-		t.Fatalf("reading _cprog/maps.h: %v", err)
+		t.Fatalf("reading bpf/protofilter/maps.h: %v", err)
 	}
 
 	want := map[string]int{
@@ -46,7 +46,7 @@ func TestDefinesMatchKernelHeader(t *testing.T) {
 		re := regexp.MustCompile(`(?m)^#define\s+` + define + `\s+(\d+)\s*$`)
 		m := re.FindSubmatch(data)
 		if m == nil {
-			t.Fatalf("#define %s not found in _cprog/maps.h", define)
+			t.Fatalf("#define %s not found in bpf/protofilter/maps.h", define)
 		}
 		if got := string(m[1]); got != strconv.Itoa(goValue) {
 			t.Errorf("#define %s = %s, Go constant = %d", define, got, goValue)
