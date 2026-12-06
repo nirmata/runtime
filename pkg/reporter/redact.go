@@ -73,7 +73,7 @@ func Redact(f Finding) Finding {
 		f.DNS = &DNSSummary{QName: Sanitize(f.DNS.QName)}
 	}
 	if f.Process != nil {
-		f.Process = &ProcessSummary{Comm: Sanitize(f.Process.Comm), Argv: Sanitize(f.Process.Argv)}
+		f.Process = &ProcessSummary{Comm: Sanitize(f.Process.Comm), Argv: Sanitize(f.Process.Argv), Operand: Sanitize(f.Process.Operand)}
 	}
 	return f
 }

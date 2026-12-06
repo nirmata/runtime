@@ -162,8 +162,9 @@ func TestRedactionChokepoint(t *testing.T) {
 			QName: "api.example.com " + canaries[7].value,
 		},
 		Process: &ProcessSummary{
-			Comm: "curl " + canaries[1].value,
-			Argv: "curl -H " + canaries[0].value + " " + canaries[7].value,
+			Comm:    "curl " + canaries[1].value,
+			Argv:    "curl -H " + canaries[0].value + " " + canaries[7].value,
+			Operand: "tool-" + canaries[2].value,
 		},
 		Timestamp: fixedTime,
 	}
@@ -252,7 +253,7 @@ func TestRedactionChokepointCoversEveryFindingStringField(t *testing.T) {
 		t.Errorf("DNSSummary fields changed (-want +got):\n%s", diff)
 	}
 
-	wantProcess := []string{"Comm", "Argv"}
+	wantProcess := []string{"Comm", "Argv", "Operand"}
 	if diff := cmp.Diff(wantProcess, structFieldNames(ProcessSummary{})); diff != "" {
 		t.Errorf("ProcessSummary fields changed (-want +got):\n%s", diff)
 	}
@@ -337,7 +338,7 @@ func TestRedactScrubsEveryStringFieldOfAFinding(t *testing.T) {
 		},
 		Net:       &NetSummary{DestIP: "1.2.3.4 " + canaries[0].value, DestHost: "api.example.com " + canaries[8].value},
 		DNS:       &DNSSummary{QName: "api.example.com " + canaries[7].value},
-		Process:   &ProcessSummary{Comm: "curl " + canaries[1].value, Argv: "curl -H " + canaries[0].value + " " + canaries[7].value},
+		Process:   &ProcessSummary{Comm: "curl " + canaries[1].value, Argv: "curl -H " + canaries[0].value + " " + canaries[7].value, Operand: "tool-" + canaries[2].value},
 		Timestamp: fixedTime,
 	}
 

@@ -1,6 +1,7 @@
 package reporter
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -73,7 +74,6 @@ func TestFingerprintIsUniquePerIdentity(t *testing.T) {
 		{"netDestHost", func(f *Finding) { f.Net.DestHost = "api.other.com" }},
 		{"netAbsent", func(f *Finding) { f.Net = nil }},
 		{"processComm", func(f *Finding) { f.Process = &ProcessSummary{Comm: "curl"} }},
-		{"processArgv", func(f *Finding) { f.Process = &ProcessSummary{Comm: "curl", Argv: "curl -s api.other.com"} }},
 		{"dnsQName", func(f *Finding) { f.DNS = &DNSSummary{QName: "api.openai.com"} }},
 	}
 
@@ -155,5 +155,60 @@ func TestNormalizeResult(t *testing.T) {
 				t.Errorf("normalizeResult(%q) = %q, want %q", tc.in, got, tc.want)
 			}
 		})
+	}
+}
+
+// These vectors are the contract for anything else that derives the same
+// identity from a finding's argv.
+func TestExecOperand(t *testing.T) {
+	tests := []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"/bin/sh", "/usr/local/bin/npx", "-y", "@modelcontextprotocol/server-filesystem", "/data"}, "@modelcontextprotocol/server-filesystem"},
+		{[]string{"/usr/local/bin/uvx", "mcp-server-git", "--repository", "/src"}, "mcp-server-git"},
+		{[]string{"python3", "-m", "vllm.entrypoints.openai.api_server"}, "vllm.entrypoints.openai.api_server"},
+		{[]string{"curl", "https://x.io/a?nonce=1"}, ""},
+		{[]string{"/bin/sh", "-c", "echo hi"}, ""},
+		{[]string{"backup", "--ts=1733500000"}, ""},
+		{[]string{"sleep", "30"}, ""},
+		{[]string{}, ""},
+		{nil, ""},
+		{[]string{"npx"}, ""},
+		{[]string{"npx", strings.Repeat("a", 129)}, ""},
+		{[]string{"npx", strings.Repeat("a", 128)}, strings.Repeat("a", 128)},
+		{[]string{"tool", "sk-abcdefghijklmnop"}, Redacted},
+	}
+	for _, tc := range tests {
+		if got := ExecOperand(tc.argv); got != tc.want {
+			t.Errorf("ExecOperand(%q) = %q, want %q", tc.argv, got, tc.want)
+		}
+	}
+}
+
+func TestFingerprintIncludesTheExecOperandOnlyWhenPresent(t *testing.T) {
+	exec := func(argv string, operand string) Finding {
+		return Finding{
+			PolicyUID: "policy-uid-1",
+			Behavior:  "exec",
+			Target:    "/usr/local/bin/npx",
+			Pod:       runtimeevent.PodIdentity{UID: "pod-uid-1"},
+			Process:   &ProcessSummary{Comm: "npx", Argv: argv, Operand: operand},
+		}
+	}
+
+	a := exec("npx -y @scope/a", "@scope/a").Fingerprint()
+	b := exec("npx -y @scope/b", "@scope/b").Fingerprint()
+	if a == b {
+		t.Errorf("distinct operands share a fingerprint: %q", a)
+	}
+	if got := exec("npx -y @scope/a --port 41234", "@scope/a").Fingerprint(); got != a {
+		t.Errorf("per-run arguments changed the fingerprint: %q != %q", got, a)
+	}
+	if exec("sleep 30", "").Fingerprint() != exec("sleep 60", "").Fingerprint() {
+		t.Error("argv without an operand split the finding")
+	}
+	if exec("", "").Fingerprint() != exec("sleep 30", "").Fingerprint() {
+		t.Error("an argv-less finding and one with no operand do not merge")
 	}
 }

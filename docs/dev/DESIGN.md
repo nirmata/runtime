@@ -783,10 +783,11 @@ enforcing form of this behavior to attribute). `result()` grades it `warn` rathe
 
 ### Reporter (`pkg/reporter`)
 
-`Reporter` buffers findings, deduplicates them by `Finding.Fingerprint()` (a SHA-256 over policy,
-behavior, pod, target, destination, comm, and the observed argv), and flushes every 10 seconds
-into one namespaced OpenReports `Report` per pod named `kyverno-runtime-<podName>`, truncated
-and hash-suffixed when the pod name would push it past the 63-character object-name limit. Merging preserves `count`,
+`Reporter` buffers findings, deduplicates them by `Finding.Fingerprint()` (a SHA-256 over policy UID,
+pod UID, behavior, target, destination host and IP, comm, DNS question name, and the exec operand
+when `reporter.ExecOperand` finds one in the scrubbed argv), and flushes every 10 seconds into
+one namespaced OpenReports `Report` per pod named `kyverno-runtime-<podName>`, truncated and
+hash-suffixed when the pod name would push it past the 63-character object-name limit. Merging preserves `count`,
 `firstTimestamp`, and `lastTimestamp`; results are capped at 500 with a
 `runtime.nirmata.io/truncated-results` annotation; a flush whose results are byte-identical to
 what is already stored is skipped rather than written. `Run(ctx)` flushes once more after

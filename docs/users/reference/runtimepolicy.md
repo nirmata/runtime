@@ -857,11 +857,23 @@ allowed to proceed. It is always `"false"` on a `dns` finding.
 
 Details worth knowing:
 
-- Findings are buffered and flushed every 10 seconds, deduplicated by a stable fingerprint of
-  (policy, behavior, pod, target, and `argv` where one was observed), so a repeated observation
-  increments `count` rather than appending a result. Two packages started through the same
-  launcher (`npx -y @scope/a`, `npx -y @scope/b`) share an exec `target` and stay separate
-  results because their `argv` differs; `argv` is what names the package.
+- Findings are buffered and flushed every 10 seconds, deduplicated by a stable fingerprint, so a
+  repeated observation increments `count` rather than appending a result. The fingerprint hashes
+  the policy UID, pod UID, behavior, `target`, `destHost`, `destIP`, `comm`, the DNS question
+  name, and, for an exec whose argv names one, the exec operand. Message, timestamps, `argv`
+  itself, and the other properties are not part of it.
+- The exec operand is what a launcher was asked to run: the first argument after `argv[0]`
+  that does not start with `-`, contains no `/` unless it starts with `@`, contains no
+  whitespace, is 1 to 128 characters long, and is not all digits, taken after the argument is
+  scrubbed. `npx -y @scope/a` and `npx -y @scope/b` are separate results; `sh -c 'echo hi'`,
+  `sleep 30`, and `curl https://...` have no operand, so per-run arguments never split a
+  result. The operand is not emitted as a property: `argv` already carries it.
+- An exec is observed both by the enforcement hook, which sees no arguments or `comm`, and by
+  the exec tracer, which sees both, so one exec under one policy can appear as two results:
+  one without `comm` and `argv`, one with them. Only the second ever carries an operand.
+- Exec results whose argv names an operand get a new fingerprint when upgrading from a release
+  without operands, so an existing Report holds the old result next to the new one until the
+  Report is rewritten.
 - Reports are capped at 500 results; a truncated Report is annotated
   `runtime.nirmata.io/truncated-results: "true"`.
 - Pod labels are never copied into a Report, and there is no mechanism to attach arbitrary
