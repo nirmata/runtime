@@ -82,18 +82,34 @@ func (e *EgressFilter) lostSince(sum uint64) uint64 {
 	return sum - last
 }
 
-// domainNamer returns the id-to-name lookup used for one read. Interning is the
-// only allocator of these ids, and retiring one sweeps the counters carrying it,
-// so a name missing from the inverted table means the counter outlived its
-// domain rather than that the table is behind.
+// observedDomainIDBit mirrors OBSERVED_DOMAIN_ID_BIT in _cprog/maps.h: the
+// kernel sets it on the id it derives for a name no policy names, and interning
+// never hands out an id that large.
+const observedDomainIDBit = uint32(0x80000000)
+
+// domainNamer returns the id-to-name lookup used for one read. Interning
+// allocates the ids of policy-named domains, and retiring one sweeps the
+// counters carrying it, so a name missing from the inverted table means the
+// counter outlived its domain rather than that the table is behind. Ids with
+// observedDomainIDBit set name a destination the pod resolved itself; their
+// table is the kernel's LRU, so a miss there is an eviction.
 func (e *EgressFilter) domainNamer() func(uint32) string {
 	names := make(map[uint32]string, len(e.domainIDs))
 	for name, id := range e.domainIDs {
 		names[id] = name
 	}
+	observed := e.observedDomainNames()
 	return func(id uint32) string {
 		if id == 0 {
 			return ""
+		}
+		if id&observedDomainIDBit != 0 {
+			name, ok := observed[id]
+			if !ok && e.logger != nil {
+				e.logger.V(2).Info("egress observation names an evicted resolved domain; reporting it by address",
+					"domainId", id)
+			}
+			return name
 		}
 		name, ok := names[id]
 		if ok {
@@ -107,6 +123,32 @@ func (e *EgressFilter) domainNamer() func(uint32) string {
 		}
 		return ""
 	}
+}
+
+// observedDomainNames inverts observed_domain_ids. A key that does not decode
+// is skipped: its observations keep their address, which is what they would
+// have carried before the name was seen.
+func (e *EgressFilter) observedDomainNames() map[uint32]string {
+	if e.bpfObjs == nil || e.bpfObjs.ObservedDomainIds == nil {
+		return nil
+	}
+	out := make(map[uint32]string)
+	var (
+		key domainKey
+		id  uint32
+	)
+	it := e.bpfObjs.ObservedDomainIds.Iterate()
+	for it.Next(&key, &id) {
+		name, err := decodeDomainKey(key)
+		if err != nil || name == "" {
+			continue
+		}
+		out[id] = name
+	}
+	if err := it.Err(); err != nil && e.logger != nil {
+		e.logger.Error(err, "reading resolved domain names; affected egress observations are reported by address")
+	}
+	return out
 }
 
 func readAndResetIPEvents(m *ebpf.Map, domainOf func(uint32) string) (map[IPEventKey]uint32, error) {

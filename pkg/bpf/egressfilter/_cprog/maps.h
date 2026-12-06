@@ -62,8 +62,8 @@ struct {
     __type(value, __u32);
 } ip_events SEC(".maps");
 
-/* A name absent here was never named by a policy; the snooper ignores its
- * answers entirely. */
+/* A name absent here was never named by a policy; its answers can only reach
+ * ip_observed_domain below. */
 struct {
     __uint(type, BPF_MAP_TYPE_HASH);
     __uint(max_entries, 256);
@@ -79,6 +79,25 @@ struct {
     __type(key, __u32);
     __type(value, __u32);
 } ip_domain SEC(".maps");
+
+/* Names no policy names, learned from answers while the pod is observed. Kept
+ * apart from domain_ids and ip_domain so an observed name can never take an
+ * address away from a policy-named domain or evict one under churn. */
+#define OBSERVED_DOMAIN_ID_BIT 0x80000000
+
+struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __uint(max_entries, 512);
+    __type(key, struct domain_key);
+    __type(value, __u32);
+} observed_domain_ids SEC(".maps");
+
+struct {
+    __uint(type, BPF_MAP_TYPE_LRU_HASH);
+    __uint(max_entries, 4096);
+    __type(key, __u32);
+    __type(value, __u32);
+} ip_observed_domain SEC(".maps");
 
 struct {
     __uint(type, BPF_MAP_TYPE_HASH);

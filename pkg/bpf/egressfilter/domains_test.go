@@ -339,3 +339,37 @@ func TestReserveDomainID_NeverHandsOutZero(t *testing.T) {
 		assert("after retiring every id", name, id, ok)
 	}
 }
+
+func TestDecodeDomainKey_InvertsTheEncoding(t *testing.T) {
+	for _, name := range []string{"example.com", "a.b.c.example.com", strings.Repeat("a", maxLabelLen) + ".io"} {
+		key, err := encodeDomainKey(name)
+		if err != nil {
+			t.Fatalf("encodeDomainKey(%q): %v", name, err)
+		}
+		got, err := decodeDomainKey(key)
+		if err != nil || got != name {
+			t.Errorf("decodeDomainKey(encode(%q)) = %q, %v", name, got, err)
+		}
+	}
+}
+
+// A zero byte inside a label is label data; ending the name there would cut it
+// short and name the destination wrongly.
+func TestDecodeDomainKey_WalksLengthsNotZeros(t *testing.T) {
+	var key domainKey
+	copy(key.Name[:], wire("a\x00b", "io"))
+	got, err := decodeDomainKey(key)
+	if err != nil || got != "a\x00b.io" {
+		t.Errorf("decodeDomainKey = %q, %v; want %q", got, err, "a\x00b.io")
+	}
+}
+
+func TestDecodeDomainKey_RejectsAKeyWithNoTerminator(t *testing.T) {
+	var key domainKey
+	for i := range key.Name {
+		key.Name[i] = 0x3f
+	}
+	if got, err := decodeDomainKey(key); err == nil {
+		t.Errorf("decodeDomainKey = %q, want an error", got)
+	}
+}

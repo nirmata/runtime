@@ -59,7 +59,7 @@ func DecodeQueryEvent(b []byte) (runtimeevent.Event, error) {
 			ErrBadName, nameLen, MaxName)
 	}
 
-	name, err := decodeWireName(b[offName : offName+int(nameLen)-1])
+	name, err := DecodeWireName(b[offName : offName+int(nameLen)-1])
 	if err != nil {
 		return runtimeevent.Event{}, err
 	}
@@ -72,12 +72,12 @@ func DecodeQueryEvent(b []byte) (runtimeevent.Event, error) {
 	}, nil
 }
 
-// decodeWireName turns a length-prefixed label sequence into a dotted name. The
+// DecodeWireName turns a length-prefixed label sequence into a dotted name. The
 // terminating root label is not part of the input.
 //
 // A zero-length input is the root question and decodes to "" rather than an
 // error: it is a legal question, just not one any policy names.
-func decodeWireName(wire []byte) (string, error) {
+func DecodeWireName(wire []byte) (string, error) {
 	if len(wire) == 0 {
 		return "", nil
 	}

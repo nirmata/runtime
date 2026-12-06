@@ -45,6 +45,8 @@ const (
 	egressBlockMapFlags             = "flags"
 	egressBlockMapIpDomain          = "ip_domain"
 	egressBlockMapIpEvents          = "ip_events"
+	egressBlockMapIpObservedDomain  = "ip_observed_domain"
+	egressBlockMapObservedDomainIds = "observed_domain_ids"
 	egressBlockMapStats             = "stats"
 	egressBlockProgCgroupDnsIngress = "cgroup_dns_ingress"
 	egressBlockProgCgroupEgress     = "cgroup_egress"
@@ -100,15 +102,17 @@ type egressBlockProgramSpecs struct {
 //
 // It can be passed ebpf.CollectionSpec.Assign.
 type egressBlockMapSpecs struct {
-	AllowedDomains *ebpf.MapSpec `ebpf:"allowed_domains"`
-	AllowedIps     *ebpf.MapSpec `ebpf:"allowed_ips"`
-	BannedDomains  *ebpf.MapSpec `ebpf:"banned_domains"`
-	BannedIps      *ebpf.MapSpec `ebpf:"banned_ips"`
-	DomainIds      *ebpf.MapSpec `ebpf:"domain_ids"`
-	Flags          *ebpf.MapSpec `ebpf:"flags"`
-	IpDomain       *ebpf.MapSpec `ebpf:"ip_domain"`
-	IpEvents       *ebpf.MapSpec `ebpf:"ip_events"`
-	Stats          *ebpf.MapSpec `ebpf:"stats"`
+	AllowedDomains    *ebpf.MapSpec `ebpf:"allowed_domains"`
+	AllowedIps        *ebpf.MapSpec `ebpf:"allowed_ips"`
+	BannedDomains     *ebpf.MapSpec `ebpf:"banned_domains"`
+	BannedIps         *ebpf.MapSpec `ebpf:"banned_ips"`
+	DomainIds         *ebpf.MapSpec `ebpf:"domain_ids"`
+	Flags             *ebpf.MapSpec `ebpf:"flags"`
+	IpDomain          *ebpf.MapSpec `ebpf:"ip_domain"`
+	IpEvents          *ebpf.MapSpec `ebpf:"ip_events"`
+	IpObservedDomain  *ebpf.MapSpec `ebpf:"ip_observed_domain"`
+	ObservedDomainIds *ebpf.MapSpec `ebpf:"observed_domain_ids"`
+	Stats             *ebpf.MapSpec `ebpf:"stats"`
 }
 
 // egressBlockVariableSpecs contains global variables before they are loaded into the kernel.
@@ -137,15 +141,17 @@ func (o *egressBlockObjects) Close() error {
 //
 // It can be passed to loadEgressBlockObjects or ebpf.CollectionSpec.LoadAndAssign.
 type egressBlockMaps struct {
-	AllowedDomains *ebpf.Map `ebpf:"allowed_domains"`
-	AllowedIps     *ebpf.Map `ebpf:"allowed_ips"`
-	BannedDomains  *ebpf.Map `ebpf:"banned_domains"`
-	BannedIps      *ebpf.Map `ebpf:"banned_ips"`
-	DomainIds      *ebpf.Map `ebpf:"domain_ids"`
-	Flags          *ebpf.Map `ebpf:"flags"`
-	IpDomain       *ebpf.Map `ebpf:"ip_domain"`
-	IpEvents       *ebpf.Map `ebpf:"ip_events"`
-	Stats          *ebpf.Map `ebpf:"stats"`
+	AllowedDomains    *ebpf.Map `ebpf:"allowed_domains"`
+	AllowedIps        *ebpf.Map `ebpf:"allowed_ips"`
+	BannedDomains     *ebpf.Map `ebpf:"banned_domains"`
+	BannedIps         *ebpf.Map `ebpf:"banned_ips"`
+	DomainIds         *ebpf.Map `ebpf:"domain_ids"`
+	Flags             *ebpf.Map `ebpf:"flags"`
+	IpDomain          *ebpf.Map `ebpf:"ip_domain"`
+	IpEvents          *ebpf.Map `ebpf:"ip_events"`
+	IpObservedDomain  *ebpf.Map `ebpf:"ip_observed_domain"`
+	ObservedDomainIds *ebpf.Map `ebpf:"observed_domain_ids"`
+	Stats             *ebpf.Map `ebpf:"stats"`
 }
 
 func (m *egressBlockMaps) Close() error {
@@ -158,6 +164,8 @@ func (m *egressBlockMaps) Close() error {
 		m.Flags,
 		m.IpDomain,
 		m.IpEvents,
+		m.IpObservedDomain,
+		m.ObservedDomainIds,
 		m.Stats,
 	)
 }

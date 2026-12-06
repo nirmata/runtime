@@ -81,6 +81,8 @@ int cgroup_egress(struct __sk_buff *skb)
     // 0 means the address never appeared in a snooped A record, so no domain
     // verdict applies and the id is never looked up.
     __u32 domain_id = 0;
+    // names the destination on the observation only; never consulted for a verdict
+    __u32 observed_id = 0;
 
     if (skb->protocol == bpf_htons(ETH_P_IP)) {
         struct iphdr *ip = data;
@@ -96,6 +98,10 @@ int cgroup_egress(struct __sk_buff *skb)
         __u32 *id = bpf_map_lookup_elem(&ip_domain, &daddr);
         if (id) {
             domain_id = *id;
+        } else {
+            id = bpf_map_lookup_elem(&ip_observed_domain, &daddr);
+            if (id)
+                observed_id = *id;
         }
     } else if (skb->protocol == bpf_htons(ETH_P_IPV6)) {
         struct ipv6hdr *ip6 = data;
@@ -135,7 +141,7 @@ int cgroup_egress(struct __sk_buff *skb)
     }
 
     if (*f & (1 << LEARNING_MODE)) {
-        record_ip_event(&k, decision, domain_id);
+        record_ip_event(&k, decision, domain_id ? domain_id : observed_id);
     }
 
     // 1 = pass, 0 = drop

@@ -407,8 +407,8 @@ func targetOf(ev runtimeevent.Event) (behavior, target string) {
 		if ev.Net == nil || !ev.Net.DestIP.IsValid() {
 			return "", ""
 		}
-		// A domain is only ever attributed from the interning table, whose
-		// entries are the names policies themselves authored.
+		// The domain is the name the pod's own DNS answer gave for DestIP, as
+		// read by the egress snooper.
 		if ev.Net.Domain != "" {
 			return BehaviorNetwork, ev.Net.Domain
 		}
@@ -451,9 +451,9 @@ func argvString(ev runtimeevent.Event) string {
 	return strings.Join(ev.Exec.Argv, " ")
 }
 
-// message renders the finding message. Every target it names is either a value
-// the policy listed or an observed DNS question name, the one payload the
-// feature exists to surface; reporter.sanitize is the backstop for both. The
+// message renders the finding message. Every target it names is a value the
+// policy listed, an observed path, address or DNS name, or the name a DNS
+// answer gave for an address; reporter.sanitize is the backstop for all of them. The
 // monitor-mode wording is the counterfactual ("would have been denied"); the
 // enforced wording states what the kernel actually did.
 func message(policy, behavior, target string, d decision, count uint32, enforced bool) string {

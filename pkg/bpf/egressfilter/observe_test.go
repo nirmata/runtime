@@ -122,6 +122,7 @@ func TestDomainNamer(t *testing.T) {
 		{name: "no domain known", id: 0},
 		{name: "interned id", id: id, want: "api.example.com"},
 		{name: "id the table cannot name", id: id + 1000},
+		{name: "resolved id with no kernel table", id: observedDomainIDBit | id},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -232,5 +233,25 @@ func TestEgressStatKeysMatchKernelEnum(t *testing.T) {
 	}
 	if got, want := string(m[1]), strconv.FormatUint(uint64(egressStatCountMapFull), 10); got != want {
 		t.Errorf("EGRESS_STAT_COUNT_MAP_FULL = %s, Go egressStatCountMapFull = %s", got, want)
+	}
+}
+
+// The kernel tells a resolved name's id from an interned one by this bit alone,
+// so the two sides have to agree on it, and interning must never reach it.
+func TestObservedDomainIDBitMatchesTheKernelDefine(t *testing.T) {
+	data, err := os.ReadFile("_cprog/maps.h")
+	if err != nil {
+		t.Fatalf("reading _cprog/maps.h: %v", err)
+	}
+	m := regexp.MustCompile(`(?m)^#define\s+OBSERVED_DOMAIN_ID_BIT\s+0x([0-9a-fA-F]+)\s*$`).FindSubmatch(data)
+	if m == nil {
+		t.Fatal("#define OBSERVED_DOMAIN_ID_BIT not found in _cprog/maps.h")
+	}
+	got, err := strconv.ParseUint(string(m[1]), 16, 32)
+	if err != nil || uint32(got) != observedDomainIDBit {
+		t.Errorf("OBSERVED_DOMAIN_ID_BIT = 0x%s, Go constant = %#x", m[1], observedDomainIDBit)
+	}
+	if maxDomains >= int(observedDomainIDBit) {
+		t.Errorf("interned ids reach the observed bit: maxDomains = %d", maxDomains)
 	}
 }
