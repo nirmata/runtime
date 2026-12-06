@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/nirmata/runtime/pkg/bpf/dnsquery"
 	"github.com/nirmata/runtime/pkg/compiler"
 
 	"github.com/cilium/ebpf"
@@ -62,6 +63,20 @@ func encodeDomainKey(name string) (domainKey, error) {
 		}
 	}
 	return key, nil
+}
+
+// decodeDomainKey is the inverse of encodeDomainKey for a key the kernel wrote.
+// The name ends at the first zero length byte; a zero inside a label is label
+// data, so the end is found by walking lengths rather than by scanning.
+func decodeDomainKey(key domainKey) (string, error) {
+	end := 0
+	for end < maxDomainKeyLen && key.Name[end] != 0 {
+		end += 1 + int(key.Name[end])
+	}
+	if end >= maxDomainKeyLen {
+		return "", errDomainKeyTooLong
+	}
+	return dnsquery.DecodeWireName(key.Name[:end])
 }
 
 func asciiLower(b byte) byte {

@@ -122,6 +122,7 @@ func TestDomainNamer(t *testing.T) {
 		{name: "no domain known", id: 0},
 		{name: "interned id", id: id, want: "api.example.com"},
 		{name: "id the table cannot name", id: id + 1000},
+		{name: "resolved id with no kernel table", id: observedDomainIDBit | id},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -232,5 +233,84 @@ func TestEgressStatKeysMatchKernelEnum(t *testing.T) {
 	}
 	if got, want := string(m[1]), strconv.FormatUint(uint64(egressStatCountMapFull), 10); got != want {
 		t.Errorf("EGRESS_STAT_COUNT_MAP_FULL = %s, Go egressStatCountMapFull = %s", got, want)
+	}
+}
+
+// The kernel tells a resolved name's id from an interned one by this bit alone,
+// so the two sides have to agree on it, and interning must never reach it.
+func TestObservedDomainIDBitMatchesTheKernelDefine(t *testing.T) {
+	data, err := os.ReadFile("_cprog/maps.h")
+	if err != nil {
+		t.Fatalf("reading _cprog/maps.h: %v", err)
+	}
+	m := regexp.MustCompile(`(?m)^#define\s+OBSERVED_DOMAIN_ID_BIT\s+0x([0-9a-fA-F]+)\s*$`).FindSubmatch(data)
+	if m == nil {
+		t.Fatal("#define OBSERVED_DOMAIN_ID_BIT not found in _cprog/maps.h")
+	}
+	got, err := strconv.ParseUint(string(m[1]), 16, 32)
+	if err != nil || uint32(got) != observedDomainIDBit {
+		t.Errorf("OBSERVED_DOMAIN_ID_BIT = 0x%s, Go constant = %#x", m[1], observedDomainIDBit)
+	}
+	if maxDomains >= int(observedDomainIDBit) {
+		t.Errorf("interned ids reach the observed bit: maxDomains = %d", maxDomains)
+	}
+}
+
+type fakeDomainIDIterator struct {
+	keys []domainKey
+	ids  []uint32
+	i    int
+}
+
+func (f *fakeDomainIDIterator) Next(key, value any) bool {
+	if f.i >= len(f.keys) {
+		return false
+	}
+	*key.(*domainKey) = f.keys[f.i]
+	*value.(*uint32) = f.ids[f.i]
+	f.i++
+	return true
+}
+
+func (f *fakeDomainIDIterator) Err() error { return nil }
+
+// Two names that drew the same random id cannot be told apart, so neither is
+// used: an address is a better label than a name that may be the wrong one.
+func TestInvertObservedDomainIDsDropsAnIDTwoNamesShare(t *testing.T) {
+	key := func(name string) domainKey {
+		k, err := encodeDomainKey(name)
+		if err != nil {
+			t.Fatalf("encodeDomainKey(%q): %v", name, err)
+		}
+		return k
+	}
+	shared, own := observedDomainIDBit|7, observedDomainIDBit|9
+	it := &fakeDomainIDIterator{
+		keys: []domainKey{key("a.example"), key("b.example"), key("c.example")},
+		ids:  []uint32{shared, shared, own},
+	}
+
+	got, err := invertObservedDomainIDs(it)
+	if err != nil {
+		t.Fatalf("invertObservedDomainIDs: %v", err)
+	}
+	if diff := cmp.Diff(map[uint32]string{own: "c.example"}, got); diff != "" {
+		t.Errorf("inverted table (-want +got):\n%s", diff)
+	}
+}
+
+// An observed id fills ObservedDomain, never Domain: Domain is what policy
+// matching reads.
+func TestEventKeyKeepsObservedNamesOutOfDomain(t *testing.T) {
+	family, daddr := familyAddr(netip.MustParseAddr("192.0.2.55"))
+	namer := func(uint32) string { return "resolved.example" }
+
+	got := eventKey(ipEventKernelKey{Family: family, Daddr: daddr, DomainId: observedDomainIDBit | 3}, namer)
+	if got.Domain != "" || got.ObservedDomain != "resolved.example" {
+		t.Errorf("eventKey = %+v, want only ObservedDomain set", got)
+	}
+	got = eventKey(ipEventKernelKey{Family: family, Daddr: daddr, DomainId: 3}, namer)
+	if got.Domain != "resolved.example" || got.ObservedDomain != "" {
+		t.Errorf("eventKey = %+v, want only Domain set", got)
 	}
 }

@@ -22,8 +22,12 @@ type IPEventKey struct {
 	Addr     netip.Addr
 	Decision runtimeevent.KernelDecision
 	// Domain is already resolved: the kernel's numeric id is filter-local, so
-	// it never leaves this package. Empty when no domain was attributed.
+	// it never leaves this package. Empty when no policy-named domain was
+	// attributed.
 	Domain string
+	// ObservedDomain is the name an answer to the pod's own query gave for
+	// Addr when no policy names it. It must never reach a policy decision.
+	ObservedDomain string
 }
 
 // ipEventKernelKey mirrors `struct ip_event_key` in _cprog/maps.h. cilium/ebpf
@@ -82,18 +86,34 @@ func (e *EgressFilter) lostSince(sum uint64) uint64 {
 	return sum - last
 }
 
-// domainNamer returns the id-to-name lookup used for one read. Interning is the
-// only allocator of these ids, and retiring one sweeps the counters carrying it,
-// so a name missing from the inverted table means the counter outlived its
-// domain rather than that the table is behind.
+// observedDomainIDBit mirrors OBSERVED_DOMAIN_ID_BIT in _cprog/maps.h: the
+// kernel sets it on the id it derives for a name no policy names, and interning
+// never hands out an id that large.
+const observedDomainIDBit = uint32(0x80000000)
+
+// domainNamer returns the id-to-name lookup used for one read. Interning
+// allocates the ids of policy-named domains, and retiring one sweeps the
+// counters carrying it, so a name missing from the inverted table means the
+// counter outlived its domain rather than that the table is behind. Ids with
+// observedDomainIDBit set name a destination the pod resolved itself; their
+// table is the kernel's LRU, so a miss there is an eviction.
 func (e *EgressFilter) domainNamer() func(uint32) string {
 	names := make(map[uint32]string, len(e.domainIDs))
 	for name, id := range e.domainIDs {
 		names[id] = name
 	}
+	observed := e.observedDomainNames()
 	return func(id uint32) string {
 		if id == 0 {
 			return ""
+		}
+		if id&observedDomainIDBit != 0 {
+			name, ok := observed[id]
+			if !ok && e.logger != nil {
+				e.logger.V(2).Info("egress observation names an evicted resolved domain; reporting it by address",
+					"domainId", id)
+			}
+			return name
 		}
 		name, ok := names[id]
 		if ok {
@@ -107,6 +127,49 @@ func (e *EgressFilter) domainNamer() func(uint32) string {
 		}
 		return ""
 	}
+}
+
+// observedDomainNames inverts observed_domain_ids. A key that does not decode
+// is skipped, and so is an id two names drew at random: either way the
+// observation keeps its address rather than carrying a name that may be wrong.
+func (e *EgressFilter) observedDomainNames() map[uint32]string {
+	if e.bpfObjs == nil || e.bpfObjs.ObservedDomainIds == nil {
+		return nil
+	}
+	out, err := invertObservedDomainIDs(e.bpfObjs.ObservedDomainIds.Iterate())
+	if err != nil && e.logger != nil {
+		e.logger.Error(err, "reading resolved domain names; affected egress observations are reported by address")
+	}
+	return out
+}
+
+type domainIDIterator interface {
+	Next(key, value any) bool
+	Err() error
+}
+
+func invertObservedDomainIDs(it domainIDIterator) (map[uint32]string, error) {
+	out := make(map[uint32]string)
+	ambiguous := make(map[uint32]struct{})
+	var (
+		key domainKey
+		id  uint32
+	)
+	for it.Next(&key, &id) {
+		name, err := decodeDomainKey(key)
+		if err != nil || name == "" {
+			continue
+		}
+		if _, dup := out[id]; dup {
+			ambiguous[id] = struct{}{}
+			continue
+		}
+		out[id] = name
+	}
+	for id := range ambiguous {
+		delete(out, id)
+	}
+	return out, it.Err()
 }
 
 func readAndResetIPEvents(m *ebpf.Map, domainOf func(uint32) string) (map[IPEventKey]uint32, error) {
@@ -142,9 +205,14 @@ func readAndResetIPEvents(m *ebpf.Map, domainOf func(uint32) string) (map[IPEven
 }
 
 func eventKey(k ipEventKernelKey, domainOf func(uint32) string) IPEventKey {
-	return IPEventKey{
+	key := IPEventKey{
 		Addr:     keyAddr(k.Family, k.Daddr),
 		Decision: runtimeevent.KernelDecision(k.Decision),
-		Domain:   domainOf(k.DomainId),
 	}
+	if k.DomainId&observedDomainIDBit != 0 {
+		key.ObservedDomain = domainOf(k.DomainId)
+	} else {
+		key.Domain = domainOf(k.DomainId)
+	}
+	return key
 }

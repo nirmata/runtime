@@ -23,7 +23,9 @@ func declField(name string, t *apiservercel.DeclType) *apiservercel.DeclField {
 // The declared schema and NewFilterActivation below are the two halves of one
 // table and mirror the wire JSON of runtimeevent.Event. Event.CgroupID is
 // excluded: it is a node-internal identifier with no meaning to a policy
-// author.
+// author. NetFacts.ObservedHost is excluded too: it comes from DNS answers the
+// pod received, and a name the workload controls must not decide what is
+// reported.
 var (
 	podDeclType = apiservercel.NewObjectType("nirmata.event.pod", map[string]*apiservercel.DeclField{
 		"namespace":      declField("namespace", apiservercel.StringType),
