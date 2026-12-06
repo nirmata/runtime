@@ -1111,6 +1111,35 @@ func TestHandleEvent_ExecFindingCarriesArgv(t *testing.T) {
 	}
 }
 
+// Two packages started through one launcher share the executed binary and the
+// comm, so only argv can keep them from merging into a single report result.
+func TestHandleEvent_ExecFindingsThroughOneLauncherStayDistinct(t *testing.T) {
+	m, sink, _ := testMonitor(t)
+	if err := m.RuntimePolicyEvent(
+		monitorPolicy(t, "uid-p", "p", nil, nil, pair(nil, []string{"*"})),
+		events.EventTypeCreate); err != nil {
+		t.Fatalf("RuntimePolicyEvent: %v", err)
+	}
+
+	for _, pkg := range []string{"@scope/server-a", "@scope/server-b"} {
+		ev := execEvent("/usr/local/bin/npx")
+		ev.Comm = "npx"
+		ev.Exec.Argv = []string{"/usr/local/bin/npx", "-y", pkg}
+		m.HandleEvent(ev)
+	}
+
+	got := sink.all()
+	if len(got) != 2 {
+		t.Fatalf("expected two findings, got %d: %+v", len(got), got)
+	}
+	if got[0].Target != got[1].Target {
+		t.Fatalf("targets differ (%q, %q); the case under test is a shared launcher", got[0].Target, got[1].Target)
+	}
+	if a, b := got[0].Fingerprint(), got[1].Fingerprint(); a == b {
+		t.Errorf("execs of %q and %q share a fingerprint %q", got[0].Process.Argv, got[1].Process.Argv, a)
+	}
+}
+
 // --- dns observation --------------------------------------------------------
 
 func TestHandleEvent_UnexpectedDNSNameFindingContents(t *testing.T) {

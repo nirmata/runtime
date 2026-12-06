@@ -858,8 +858,10 @@ allowed to proceed. It is always `"false"` on a `dns` finding.
 Details worth knowing:
 
 - Findings are buffered and flushed every 10 seconds, deduplicated by a stable fingerprint of
-  (policy, behavior, pod, target), so a repeated observation increments `count` rather than
-  appending a result.
+  (policy, behavior, pod, target, and `argv` where one was observed), so a repeated observation
+  increments `count` rather than appending a result. Two packages started through the same
+  launcher (`npx -y @scope/a`, `npx -y @scope/b`) share an exec `target` and stay separate
+  results because their `argv` differs; `argv` is what names the package.
 - Reports are capped at 500 results; a truncated Report is annotated
   `runtime.nirmata.io/truncated-results: "true"`.
 - Pod labels are never copied into a Report, and there is no mechanism to attach arbitrary

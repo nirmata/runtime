@@ -87,15 +87,16 @@ func normalizeResult(res string) string {
 //
 // It deliberately excludes the message, timestamp, and every free-text field:
 // two occurrences of the same policy hitting the same target from the same
-// pod are the same finding.
+// pod are the same finding. Argv is the exception, because for an exec it is
+// the identity: `npx @scope/a` and `npx @scope/b` share a target and a comm.
 func (f Finding) Fingerprint() string {
 	var destHost, destIP string
 	if f.Net != nil {
 		destHost, destIP = f.Net.DestHost, f.Net.DestIP
 	}
-	var comm string
+	var comm, argv string
 	if f.Process != nil {
-		comm = f.Process.Comm
+		comm, argv = f.Process.Comm, f.Process.Argv
 	}
 	var qname string
 	if f.DNS != nil {
@@ -115,6 +116,7 @@ func (f Finding) Fingerprint() string {
 		destIP,
 		comm,
 		qname,
+		argv,
 	} {
 		fmt.Fprintf(&raw, "%d:%s", len(part), part)
 	}
