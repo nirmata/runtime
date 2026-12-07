@@ -107,8 +107,8 @@ so **no CI job on your pull request exercises the LSM hooks.** The narrower
 `test-e2e-gate`, `test-e2e-egress`, and `test-e2e-protocol` lanes run on every
 PR instead.
 
-If your change touches `pkg/bpf/openexec`, `pkg/openexecmgr`, or the `open`/`exec`
-behaviors, run `make test-e2e-lsm` (or the full `make test-e2e`) yourself
+If your change touches `bpf/openexec`, `pkg/bpf/openexec`, `pkg/openexecmgr`, or
+the `open`/`exec` behaviors, run `make test-e2e-lsm` (or the full `make test-e2e`) yourself
 before opening the PR — on Docker Desktop's LinuxKit VM, or on a Linux VM you
 boot with a `bpf`-inclusive `lsm=` kernel parameter — and say in the PR
 description that you did. A maintainer can also dispatch the `lsm-behavior`
@@ -121,11 +121,11 @@ Two kinds of generated file are committed and checked for drift in CI:
 - **CRDs** (`charts/kyverno-runtime/crds/`), from `api/v1alpha1` via
   `make generate-crds`. `make verify-crds` fails on any diff — run it after
   changing a type in `api/v1alpha1`.
-- **BPF objects** (`pkg/bpf/*/*_bpfe*.{go,o}`), from `pkg/bpf/*/_cprog/*.c`
+- **BPF objects** (`pkg/bpf/*/*_bpfe*.{go,o}`), from `bpf/*/*.c`
   via `make generate-bpf`, which runs the pinned-clang container in
   [`hack/bpf-builder/`](hack/bpf-builder/). `make verify-bpf` fails on any
   byte difference. Never hand-edit `*_bpfel.go`, `*_bpfeb.go`, or `.o` files;
-  add or change a `_cprog/*.c` source and regenerate instead.
+  add or change a C source under `bpf/` and regenerate instead.
 
 Both checks run in CI (`Helm and CRD drift`, `BPF object drift` in
 [`ci.yml`](.github/workflows/ci.yml)) and will fail your PR if the committed

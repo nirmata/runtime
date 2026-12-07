@@ -343,7 +343,7 @@ distinguishes an exec by the `__FMODE_EXEC` bit the kernel leaves in `file->f_fl
 [Known Gaps](#known-gaps--future-work).
 
 Per hook there is exactly one program attached to the kernel: a **dispatcher**
-(`_cprog/lsm.dispatcher.c` or `_cprog/trace.dispatcher.c`, `openexec.Dispatcher`), loaded and
+(`bpf/openexec/lsm.dispatcher.c` or `bpf/openexec/trace.dispatcher.c`, `openexec.Dispatcher`), loaded and
 attached once by `NewOpenExecManager`. The LSM dispatcher is compiled per hook via `bpf2go` with
 mutually exclusive `-DLSM_FILE_OPEN` / `-DLSM_EXEC_CHECK` flags (the source `#error`s if neither or
 both are set) because it is the one program that reads the hook's argument to resolve the path with
@@ -361,7 +361,7 @@ some kernels. The resolved numeric path remains the observation
 target, so reports retain the path the kernel opened.
 It then
 `bpf_tail_call`s through a bpffs-pinned one-slot prog array — `open_prog` or `exec_prog` — into the
-**executor** (`_cprog/runtimepolicy.bpf.c`). There is one executor per dimension, and it is never
+**executor** (`bpf/openexec/runtimepolicy.bpf.c`). There is one executor per dimension, and it is never
 attached to a hook itself. `NewOpenExecManager` wipes the pin directory (`openexec.ClearPins`)
 before loading, since a pin surviving from a previous process is a stale map spec.
 
@@ -433,7 +433,7 @@ enforcement silently ignores.
 `EgressManager` (`pkg/egressmgr/egressmgr.go`) is the pod and policy handler for the `network`
 behavior. Where `OpenExecManager` keys its BPF state by policy, `EgressManager` keys it by pod: each
 matched pod gets one `egressfilter.EgressFilter` (`pkg/bpf/egressfilter/egressfilter.go`), a
-`cgroup/skb egress` BPF program (`pkg/bpf/egressfilter/_cprog/probe.c`) attached per-container
+`cgroup/skb egress` BPF program (`bpf/egressfilter/probe.c`) attached per-container
 cgroup path via `link.AttachCgroup(..., Attach: ebpf.AttachCGroupInetEgress)`. `AddIps`/`DeleteIps`
 populate that pod's `AllowedIps`/`BannedIps` maps (parsed by `egressfilter.ParseTargets` into longest-prefix-match keys led by the address family,
 so a prefix never matches across families; values it cannot program come back as typed
@@ -452,7 +452,7 @@ pods pointing at stale IP data.
 ### Application protocol (`pkg/egressmgr`, `pkg/bpf/protofilter`)
 
 The `protocol` behavior is enforced by a second `cgroup_skb/egress` program,
-`pkg/bpf/protofilter/_cprog/probe.c`, attached by `EgressManager` to the same per-container cgroup
+`bpf/protofilter/probe.c`, attached by `EgressManager` to the same per-container cgroup
 paths as the IP filter (both programs run on every egress packet; the effective verdict is the AND
 of their return values). Where the IP filter decides at `connect` time from the destination address, the
 classifier's verdict is deferred to the **first data segment** of a flow, which is where the
@@ -576,7 +576,7 @@ to userspace, so an unzeroed tail would leak one pod's argv into another pod's e
 
 ### The DNS question observer (`pkg/bpf/dnsquery`)
 
-`cgroup_dns_egress` (`_cprog/query.bpf.c`) is a `cgroup_skb/egress` program that reads the QNAME
+`cgroup_dns_egress` (`bpf/dnsquery/query.bpf.c`) is a `cgroup_skb/egress` program that reads the QNAME
 out of every UDP datagram a gated cgroup sends to port 53 and submits one ring buffer record per
 question. Every path returns 1: a question this program cannot parse must still leave the pod.
 
@@ -596,7 +596,7 @@ Two things about the name read are worth recording, because neither is visible f
   after the reserve: ring buffer memory is recycled and mapped into userspace, so a partially
   filled record would otherwise hand a reader the tail of the previous one.
 - **The record carries the same wire encoding `pkg/bpf/egressfilter` interns policy-named domains
-  into**, from the same `struct domain_key` in `pkg/bpf/include/dnsname.h`. Length-prefixed
+  into**, from the same `struct domain_key` in `bpf/include/dnsname.h`. Length-prefixed
   labels, ASCII-lowercased, zero padded, one 128-byte width. In the egress snooper that means a
   map lookup needs no re-encoding on either side; here it means the width that bounds a decodable
   question is the same width that bounds a policy value, so a question this drops is a question no

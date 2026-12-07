@@ -11,7 +11,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-// execRecord builds a kernel record byte-for-byte the way _cprog/exec.bpf.c
+// execRecord builds a kernel record byte-for-byte the way bpf/exectrace/exec.bpf.c
 // writes it. Offsets are spelled out numerically so a layout change breaks the
 // fixture instead of silently following the decoder.
 type execRecord struct {

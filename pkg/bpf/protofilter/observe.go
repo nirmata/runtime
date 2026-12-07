@@ -18,7 +18,7 @@ type ProtoEventKey struct {
 	Decision runtimeevent.KernelDecision
 }
 
-// protoEventKernelKey mirrors `struct proto_event_key` in _cprog/maps.h.
+// protoEventKernelKey mirrors `struct proto_event_key` in bpf/protofilter/maps.h.
 type protoEventKernelKey struct {
 	Proto    uint32
 	Alpn     [compiler.MaxALPNLength]byte

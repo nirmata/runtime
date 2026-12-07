@@ -56,7 +56,7 @@ macOS; the kernel-bound tests skip themselves there.
 | `make test-e2e-install` | `kind-install` + `test-e2e` |
 | `make test-e2e-install-prebuilt` | `kind-install-prebuilt` + `test-e2e` |
 | `make generate-crds`, `make verify-crds` | Regenerate the CRDs from `api/v1alpha1`, or fail on drift |
-| `make generate-bpf`, `make verify-bpf` | Regenerate the BPF objects from the `_cprog` sources, or fail on drift |
+| `make generate-bpf`, `make verify-bpf` | Regenerate the BPF objects from the C sources under `bpf/`, or fail on drift |
 | `make bpf-builder-image` | Build the pinned-clang container `generate-bpf` runs in |
 | `make generate-client`, `make generate-listers`, `make generate-informers` | Regenerate `pkg/client/` |
 
@@ -247,13 +247,13 @@ and CI checks it.
 - **CRDs** (`charts/kyverno-runtime/crds/`): `make generate-crds` runs `controller-gen` at the
   version pinned in the Makefile, which stamps itself into a version annotation on every CRD — an
   unpinned run makes that annotation flap. `make verify-crds` fails on any diff.
-- **BPF objects** (`pkg/bpf/*/*_bpfe*.{go,o}`): `make generate-bpf` compiles the `_cprog/*.c`
+- **BPF objects** (`pkg/bpf/*/*_bpfe*.{go,o}`): `make generate-bpf` compiles the `bpf/*/*.c`
   sources inside `hack/bpf-builder`, whose pinned clang is the reproducibility contract; the
   container runs as the invoking user so nothing ends up root-owned. `make verify-bpf` fails on
   any byte difference. Never hand-edit `*_bpfel.go`, `*_bpfeb.go`, or `.o` files — add
-  `_cprog/*.c` with a `go:generate` line instead.
+  `bpf/<pkg>/*.c` with a `go:generate` line in `pkg/bpf/<pkg>` instead.
   - The kernel type definitions live in one shared, hand-maintained
-    `pkg/bpf/include/vmlinux.h`, pulled in via `-I../include`. It is committed, never generated
+    `bpf/include/vmlinux.h`, pulled in via `-I../../../bpf/include`. It is committed, never generated
     or gitignored, and stays minimal: add only the types and fields your program reads (CO-RE
     relocations tolerate the missing rest).
   - Editing that shared header changes the size of committed `.o` files for programs that did

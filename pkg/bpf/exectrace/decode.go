@@ -9,7 +9,7 @@ import (
 	"github.com/nirmata/runtime/pkg/runtimeevent"
 )
 
-// Byte layout of `struct exec_event` in _cprog/exec.bpf.c. Little-endian, in
+// Byte layout of `struct exec_event` in bpf/exectrace/exec.bpf.c. Little-endian, in
 // the natural C field order with no internal padding:
 //
 //	off   size  field

@@ -94,7 +94,7 @@ BPF_GOMODCACHE := $(shell go env GOMODCACHE)
 bpf-builder-image:
 	docker build -t $(BPF_BUILDER_IMAGE) hack/bpf-builder
 
-# Regenerate pkg/bpf/**/*_bpfe{l,b}.{go,o} from the _cprog sources. The container
+# Regenerate pkg/bpf/**/*_bpfe{l,b}.{go,o} from the C sources under bpf/. The container
 # runs as the invoking user so the regenerated files are never root-owned on the
 # host, even when generation fails partway. Docker creates a missing bind-mount
 # source as root, which that unprivileged container then cannot write to, so the
@@ -113,12 +113,12 @@ generate-bpf: bpf-builder-image
 
 # The committed objects must be exactly what the pinned toolchain produces from
 # the committed C. That is what makes an unreviewable binary diff trustworthy:
-# nobody reads bytecode, but CI proves the bytecode came from the source next to
-# it. Replaces the hand-recompilation that nothing used to guard.
+# nobody reads bytecode, but CI proves the bytecode came from the committed
+# source. Replaces the hand-recompilation that nothing used to guard.
 verify-bpf: generate-bpf
 	@if ! git diff --exit-code -- $(BPF_OBJECTS); then \
 		echo ""; \
-		echo "ERROR: committed BPF objects do not match pkg/bpf/*/_cprog sources."; \
+		echo "ERROR: committed BPF objects do not match the bpf/ sources."; \
 		echo "Run 'make generate-bpf' ($(BPF_BUILDER_IMAGE)) and commit the result."; \
 		exit 1; \
 	fi

@@ -48,7 +48,7 @@ func ParseTargets(values []string) (targets []Target, star bool, rejected []comp
 	return targets, star, rejected
 }
 
-// protoKernelKey mirrors `struct proto_key` in _cprog/maps.h: 20 bytes with no
+// protoKernelKey mirrors `struct proto_key` in bpf/protofilter/maps.h: 20 bytes with no
 // padding, compared by the kernel as raw bytes. cilium/ebpf rejects a key whose
 // Go layout does not match the loaded map's BTF key.
 type protoKernelKey struct {
@@ -56,7 +56,7 @@ type protoKernelKey struct {
 	Alpn  [compiler.MaxALPNLength]byte
 }
 
-// Protocol ids, mirroring the PROTO_* defines in _cprog/maps.h.
+// Protocol ids, mirroring the PROTO_* defines in bpf/protofilter/maps.h.
 const (
 	protoIDUnclassified = 0
 	protoIDSSH          = 1

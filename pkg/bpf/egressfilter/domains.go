@@ -11,7 +11,7 @@ import (
 )
 
 // Mirrors MAX_DOMAIN_LEN and the max_entries of domain_ids, allowed_domains
-// and banned_domains in _cprog/maps.h.
+// and banned_domains in bpf/egressfilter/maps.h.
 const (
 	maxDomainKeyLen = 128
 	maxDomains      = 256

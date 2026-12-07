@@ -14,7 +14,7 @@ var ErrObservationUnavailable = errors.New("lsm: observation maps unavailable")
 
 // PathEventKey identifies one observation counter: a path (or exec filename)
 // plus the enforcement decision the kernel program applied to the operation.
-// It mirrors `struct path_event_key` in _cprog/maps.h byte for byte — it is
+// It mirrors `struct path_event_key` in bpf/openexec/maps.h byte for byte — it is
 // the map key cilium/ebpf marshals directly, and a layout drift from the BTF
 // key is rejected at runtime.
 type PathEventKey struct {

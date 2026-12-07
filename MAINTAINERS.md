@@ -7,7 +7,7 @@ launch — nobody has been asked to formally accept the role yet.*
 | Name | GitHub | Email | Areas |
 | --- | --- | --- | --- |
 | Jim Bugwadia | [@JimBugwadia](https://github.com/JimBugwadia) | <jim@nirmata.com> | Project lead; all areas |
-| Ammar Yasser | [@aerosouund](https://github.com/aerosouund) | <aerosound161@gmail.com> | eBPF programs (`pkg/bpf/*`), managers (`pkg/lsmmgr`, `pkg/egressmgr`), compiler, Helm chart |
+| Ammar Yasser | [@aerosouund](https://github.com/aerosouund) | <aerosound161@gmail.com> | eBPF programs (`bpf/`, `pkg/bpf/*`), managers (`pkg/lsmmgr`, `pkg/egressmgr`), compiler, Helm chart |
 
 ## Becoming a maintainer
 
