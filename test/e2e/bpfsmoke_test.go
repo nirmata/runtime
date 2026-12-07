@@ -334,10 +334,19 @@ func TestBPFLsmAttaches(t *testing.T) {
 	for target := range openexec.ProgTypes {
 		t.Run(target, func(t *testing.T) {
 			logger := logr.Discard()
+			// LSM and fmod_ret dispatchers share pinned prog arrays, which accept one program type only.
+			if err := openexec.ClearPins(); err != nil {
+				t.Fatalf("clearing pins: %v", err)
+			}
 			d, err := openexec.NewDispatcherForTarget(target)
 			if err != nil {
 				t.Fatalf("loading dispatcher for %q: %+v", target, err)
 			}
+			t.Cleanup(func() {
+				if err := d.Close(); err != nil {
+					t.Errorf("closing dispatcher for %q: %v", target, err)
+				}
+			})
 			// Attaching proves the kernel accepted the program for this hook,
 			// which is the assertion the map writes alone do not make.
 			if err := d.Attach(); err != nil {
