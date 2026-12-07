@@ -62,7 +62,7 @@ func (e *EgressManager) CollectObservations(ctx context.Context) ([]runtimeevent
 				Time:         now,
 				Count:        count,
 				KernelDenied: key.Decision == runtimeevent.DecisionDeny,
-				Net:          &runtimeevent.NetFacts{DestIP: key.Addr, Domain: key.Domain},
+				Net:          &runtimeevent.NetFacts{DestIP: key.Addr, Domain: key.Domain, ObservedHost: key.ObservedDomain},
 				Pod:          runtimeevent.PodIdentity{UID: podUid, Labels: pa.labels},
 			})
 		}
@@ -127,7 +127,10 @@ func sortedIPEventKeys(counts map[egressfilter.IPEventKey]uint32) []egressfilter
 		if keys[i].Decision != keys[j].Decision {
 			return keys[i].Decision < keys[j].Decision
 		}
-		return keys[i].Domain < keys[j].Domain
+		if keys[i].Domain != keys[j].Domain {
+			return keys[i].Domain < keys[j].Domain
+		}
+		return keys[i].ObservedDomain < keys[j].ObservedDomain
 	})
 	return keys
 }

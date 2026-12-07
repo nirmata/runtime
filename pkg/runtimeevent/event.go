@@ -87,9 +87,13 @@ type PodIdentity struct {
 // NetFacts describes an egress connection attempt.
 type NetFacts struct {
 	DestIP netip.Addr `json:"destIP"`
-	// Domain is the DNS name DestIP was resolved from, empty when the kernel
-	// never saw the address in a snooped answer.
+	// Domain is the policy-named domain DestIP was resolved from, empty when
+	// the kernel never saw the address in a snooped answer for one.
 	Domain string `json:"domain,omitempty"`
+	// ObservedHost is the name the pod's own DNS answer gave for DestIP when
+	// no policy names it. It labels a finding and nothing else: policy
+	// matching and kernel-deny attribution read Domain only.
+	ObservedHost string `json:"observedHost,omitempty"`
 }
 
 // DNSFacts describes an observed DNS question. The name is what the workload

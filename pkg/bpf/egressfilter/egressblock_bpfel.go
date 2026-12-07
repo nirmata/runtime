@@ -13,6 +13,13 @@ import (
 	"github.com/cilium/ebpf"
 )
 
+type egressBlockDnsQueryKey struct {
+	_        structs.HostLayout
+	Resolver uint32
+	Port     uint16
+	Txid     uint16
+}
+
 type egressBlockDomainKey struct {
 	_    structs.HostLayout
 	Name [128]uint8
@@ -41,10 +48,13 @@ const (
 	egressBlockMapAllowedIps        = "allowed_ips"
 	egressBlockMapBannedDomains     = "banned_domains"
 	egressBlockMapBannedIps         = "banned_ips"
+	egressBlockMapDnsPending        = "dns_pending"
 	egressBlockMapDomainIds         = "domain_ids"
 	egressBlockMapFlags             = "flags"
 	egressBlockMapIpDomain          = "ip_domain"
 	egressBlockMapIpEvents          = "ip_events"
+	egressBlockMapIpObservedDomain  = "ip_observed_domain"
+	egressBlockMapObservedDomainIds = "observed_domain_ids"
 	egressBlockMapStats             = "stats"
 	egressBlockProgCgroupDnsIngress = "cgroup_dns_ingress"
 	egressBlockProgCgroupEgress     = "cgroup_egress"
@@ -100,15 +110,18 @@ type egressBlockProgramSpecs struct {
 //
 // It can be passed ebpf.CollectionSpec.Assign.
 type egressBlockMapSpecs struct {
-	AllowedDomains *ebpf.MapSpec `ebpf:"allowed_domains"`
-	AllowedIps     *ebpf.MapSpec `ebpf:"allowed_ips"`
-	BannedDomains  *ebpf.MapSpec `ebpf:"banned_domains"`
-	BannedIps      *ebpf.MapSpec `ebpf:"banned_ips"`
-	DomainIds      *ebpf.MapSpec `ebpf:"domain_ids"`
-	Flags          *ebpf.MapSpec `ebpf:"flags"`
-	IpDomain       *ebpf.MapSpec `ebpf:"ip_domain"`
-	IpEvents       *ebpf.MapSpec `ebpf:"ip_events"`
-	Stats          *ebpf.MapSpec `ebpf:"stats"`
+	AllowedDomains    *ebpf.MapSpec `ebpf:"allowed_domains"`
+	AllowedIps        *ebpf.MapSpec `ebpf:"allowed_ips"`
+	BannedDomains     *ebpf.MapSpec `ebpf:"banned_domains"`
+	BannedIps         *ebpf.MapSpec `ebpf:"banned_ips"`
+	DnsPending        *ebpf.MapSpec `ebpf:"dns_pending"`
+	DomainIds         *ebpf.MapSpec `ebpf:"domain_ids"`
+	Flags             *ebpf.MapSpec `ebpf:"flags"`
+	IpDomain          *ebpf.MapSpec `ebpf:"ip_domain"`
+	IpEvents          *ebpf.MapSpec `ebpf:"ip_events"`
+	IpObservedDomain  *ebpf.MapSpec `ebpf:"ip_observed_domain"`
+	ObservedDomainIds *ebpf.MapSpec `ebpf:"observed_domain_ids"`
+	Stats             *ebpf.MapSpec `ebpf:"stats"`
 }
 
 // egressBlockVariableSpecs contains global variables before they are loaded into the kernel.
@@ -137,15 +150,18 @@ func (o *egressBlockObjects) Close() error {
 //
 // It can be passed to loadEgressBlockObjects or ebpf.CollectionSpec.LoadAndAssign.
 type egressBlockMaps struct {
-	AllowedDomains *ebpf.Map `ebpf:"allowed_domains"`
-	AllowedIps     *ebpf.Map `ebpf:"allowed_ips"`
-	BannedDomains  *ebpf.Map `ebpf:"banned_domains"`
-	BannedIps      *ebpf.Map `ebpf:"banned_ips"`
-	DomainIds      *ebpf.Map `ebpf:"domain_ids"`
-	Flags          *ebpf.Map `ebpf:"flags"`
-	IpDomain       *ebpf.Map `ebpf:"ip_domain"`
-	IpEvents       *ebpf.Map `ebpf:"ip_events"`
-	Stats          *ebpf.Map `ebpf:"stats"`
+	AllowedDomains    *ebpf.Map `ebpf:"allowed_domains"`
+	AllowedIps        *ebpf.Map `ebpf:"allowed_ips"`
+	BannedDomains     *ebpf.Map `ebpf:"banned_domains"`
+	BannedIps         *ebpf.Map `ebpf:"banned_ips"`
+	DnsPending        *ebpf.Map `ebpf:"dns_pending"`
+	DomainIds         *ebpf.Map `ebpf:"domain_ids"`
+	Flags             *ebpf.Map `ebpf:"flags"`
+	IpDomain          *ebpf.Map `ebpf:"ip_domain"`
+	IpEvents          *ebpf.Map `ebpf:"ip_events"`
+	IpObservedDomain  *ebpf.Map `ebpf:"ip_observed_domain"`
+	ObservedDomainIds *ebpf.Map `ebpf:"observed_domain_ids"`
+	Stats             *ebpf.Map `ebpf:"stats"`
 }
 
 func (m *egressBlockMaps) Close() error {
@@ -154,10 +170,13 @@ func (m *egressBlockMaps) Close() error {
 		m.AllowedIps,
 		m.BannedDomains,
 		m.BannedIps,
+		m.DnsPending,
 		m.DomainIds,
 		m.Flags,
 		m.IpDomain,
 		m.IpEvents,
+		m.IpObservedDomain,
+		m.ObservedDomainIds,
 		m.Stats,
 	)
 }

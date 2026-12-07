@@ -379,7 +379,7 @@ func (m *Monitor) record(tp *trackedPolicy, behavior, target string, d decision,
 	}
 	switch behavior {
 	case BehaviorNetwork:
-		f.Net = &reporter.NetSummary{DestIP: ev.Net.DestIP.String(), DestHost: ev.Net.Domain}
+		f.Net = &reporter.NetSummary{DestIP: ev.Net.DestIP.String(), DestHost: destHost(ev.Net)}
 	case BehaviorOpen, BehaviorExec:
 		f.Process = &reporter.ProcessSummary{Comm: ev.Comm, Argv: argvString(ev)}
 	case BehaviorDNS:
@@ -407,10 +407,8 @@ func targetOf(ev runtimeevent.Event) (behavior, target string) {
 		if ev.Net == nil || !ev.Net.DestIP.IsValid() {
 			return "", ""
 		}
-		// A domain is only ever attributed from the interning table, whose
-		// entries are the names policies themselves authored.
-		if ev.Net.Domain != "" {
-			return BehaviorNetwork, ev.Net.Domain
+		if host := destHost(ev.Net); host != "" {
+			return BehaviorNetwork, host
 		}
 		return BehaviorNetwork, ev.Net.DestIP.String()
 	case runtimeevent.KindOpen:
@@ -441,6 +439,15 @@ func targetOf(ev runtimeevent.Event) (behavior, target string) {
 	return "", ""
 }
 
+// destHost names a destination for the finding only. A policy-named domain
+// wins over a name the pod merely resolved; neither is evaluated here.
+func destHost(n *runtimeevent.NetFacts) string {
+	if n.Domain != "" {
+		return n.Domain
+	}
+	return n.ObservedHost
+}
+
 // argvString joins the observed command line for the finding's process summary.
 // Only the exec sources carry arguments; the LSM observation counters do not, so
 // this is empty for them and the property is omitted.
@@ -451,9 +458,9 @@ func argvString(ev runtimeevent.Event) string {
 	return strings.Join(ev.Exec.Argv, " ")
 }
 
-// message renders the finding message. Every target it names is either a value
-// the policy listed or an observed DNS question name, the one payload the
-// feature exists to surface; reporter.sanitize is the backstop for both. The
+// message renders the finding message. Every target it names is a value the
+// policy listed, an observed path, address or DNS name, or the name a DNS
+// answer gave for an address; reporter.sanitize is the backstop for all of them. The
 // monitor-mode wording is the counterfactual ("would have been denied"); the
 // enforced wording states what the kernel actually did.
 func message(policy, behavior, target string, d decision, count uint32, enforced bool) string {
