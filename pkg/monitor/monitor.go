@@ -382,6 +382,9 @@ func (m *Monitor) record(tp *trackedPolicy, behavior, target string, d decision,
 		f.Net = &reporter.NetSummary{DestIP: ev.Net.DestIP.String(), DestHost: ev.Net.Domain}
 	case BehaviorOpen, BehaviorExec:
 		f.Process = &reporter.ProcessSummary{Comm: ev.Comm, Argv: argvString(ev)}
+		if ev.Exec != nil {
+			f.Process.Operand = reporter.ExecOperand(ev.Exec.Argv)
+		}
 	case BehaviorDNS:
 		f.DNS = &reporter.DNSSummary{QName: ev.DNS.QName}
 	}

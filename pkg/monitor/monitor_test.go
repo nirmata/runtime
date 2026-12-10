@@ -1111,6 +1111,43 @@ func TestHandleEvent_ExecFindingCarriesArgv(t *testing.T) {
 	}
 }
 
+// Two packages started through one launcher share the executed binary and the
+// comm, so the exec operand is what keeps them apart; per-run arguments after it
+// must not split one package into many results.
+func TestHandleEvent_ExecFindingsThroughOneLauncherSplitByOperand(t *testing.T) {
+	m, sink, _ := testMonitor(t)
+	if err := m.RuntimePolicyEvent(
+		monitorPolicy(t, "uid-p", "p", nil, nil, pair(nil, []string{"*"})),
+		events.EventTypeCreate); err != nil {
+		t.Fatalf("RuntimePolicyEvent: %v", err)
+	}
+
+	for _, argv := range [][]string{
+		{"/usr/local/bin/npx", "-y", "@scope/server-a", "/data/1"},
+		{"/usr/local/bin/npx", "-y", "@scope/server-a", "/data/2"},
+		{"/usr/local/bin/npx", "-y", "@scope/server-b"},
+	} {
+		ev := execEvent("/usr/local/bin/npx")
+		ev.Comm = "npx"
+		ev.Exec.Argv = argv
+		m.HandleEvent(ev)
+	}
+
+	got := sink.all()
+	if len(got) != 3 {
+		t.Fatalf("expected three findings, got %d: %+v", len(got), got)
+	}
+	if got[0].Process.Operand != "@scope/server-a" {
+		t.Errorf("Process.Operand = %q, want %q", got[0].Process.Operand, "@scope/server-a")
+	}
+	if got[0].Fingerprint() != got[1].Fingerprint() {
+		t.Error("one package run with different per-run arguments split into two findings")
+	}
+	if got[0].Fingerprint() == got[2].Fingerprint() {
+		t.Error("two packages through one launcher share a fingerprint")
+	}
+}
+
 // --- dns observation --------------------------------------------------------
 
 func TestHandleEvent_UnexpectedDNSNameFindingContents(t *testing.T) {
