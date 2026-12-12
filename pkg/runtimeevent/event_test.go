@@ -3,6 +3,9 @@ package runtimeevent
 import (
 	"encoding/json"
 	"net/netip"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -101,6 +104,27 @@ func TestEvent_KindDiscriminatorMarshalsAsString(t *testing.T) {
 		}
 		if want := `"kind":"` + string(k) + `"`; !strings.Contains(string(b), want) {
 			t.Errorf("marshal(%q) = %s, want it to contain %s", k, b, want)
+		}
+	}
+}
+
+// TestKernelDecisionMatchesKernelDefines guards against the Go decision values
+// drifting from the ones the BPF programs return.
+func TestKernelDecisionMatchesKernelDefines(t *testing.T) {
+	data, err := os.ReadFile("../../bpf/lib/decision.h")
+	if err != nil {
+		t.Fatalf("reading bpf/lib/decision.h: %v", err)
+	}
+
+	want := map[string]KernelDecision{"DECISION_ALLOW": DecisionAllow, "DECISION_DENY": DecisionDeny}
+	for define, goValue := range want {
+		re := regexp.MustCompile(`(?m)^#define\s+` + define + `\s+(\d+)\s*$`)
+		m := re.FindSubmatch(data)
+		if m == nil {
+			t.Fatalf("#define %s not found in bpf/lib/decision.h", define)
+		}
+		if got := string(m[1]); got != strconv.FormatUint(uint64(goValue), 10) {
+			t.Errorf("#define %s = %s, Go constant = %d", define, got, goValue)
 		}
 	}
 }

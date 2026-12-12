@@ -25,9 +25,9 @@ func newUnloadedFilter() *EgressFilter {
 // TestFlagIndicesMatchKernelDefines guards against the Go constants drifting
 // from the committed BPF program, which cannot be regenerated here.
 func TestFlagIndicesMatchKernelDefines(t *testing.T) {
-	data, err := os.ReadFile("../../../bpf/egressfilter/maps.h")
+	data, err := os.ReadFile("../../../bpf/lib/decision.h")
 	if err != nil {
-		t.Fatalf("reading bpf/egressfilter/maps.h: %v", err)
+		t.Fatalf("reading bpf/lib/decision.h: %v", err)
 	}
 
 	want := map[string]int{"DEFAULT_DENY": DEFAULT_DENY, "LEARNING_MODE": OBSERVE}
@@ -35,7 +35,7 @@ func TestFlagIndicesMatchKernelDefines(t *testing.T) {
 		re := regexp.MustCompile(`(?m)^#define\s+` + define + `\s+(\d+)\s*$`)
 		m := re.FindSubmatch(data)
 		if m == nil {
-			t.Fatalf("#define %s not found in bpf/egressfilter/maps.h", define)
+			t.Fatalf("#define %s not found in bpf/lib/decision.h", define)
 		}
 		if got := string(m[1]); got != strconv.Itoa(goValue) {
 			t.Errorf("#define %s = %s, Go constant = %d", define, got, goValue)

@@ -25,31 +25,36 @@ func newUnloadedFilter() *ProtoFilter {
 // TestDefinesMatchKernelHeader guards against the Go constants drifting from
 // the committed BPF program, which cannot be regenerated here.
 func TestDefinesMatchKernelHeader(t *testing.T) {
-	data, err := os.ReadFile("../../../bpf/protofilter/maps.h")
-	if err != nil {
-		t.Fatalf("reading bpf/protofilter/maps.h: %v", err)
+	headers := map[string]map[string]int{
+		"bpf/lib/decision.h": {
+			"DEFAULT_DENY":  DEFAULT_DENY,
+			"LEARNING_MODE": OBSERVE,
+		},
+		"bpf/protofilter/maps.h": {
+			"ALPN_MAX_LEN":       compiler.MaxALPNLength,
+			"PROTO_UNCLASSIFIED": protoIDUnclassified,
+			"PROTO_SSH":          protoIDSSH,
+			"PROTO_TLS":          protoIDTLS,
+			"PROTO_HTTP11":       protoIDHTTP11,
+			"PROTO_HTTP2":        protoIDHTTP2,
+			"PROTO_QUIC":         protoIDQUIC,
+			"PROTO_DNS":          protoIDDNS,
+		},
 	}
-
-	want := map[string]int{
-		"DEFAULT_DENY":       DEFAULT_DENY,
-		"LEARNING_MODE":      OBSERVE,
-		"ALPN_MAX_LEN":       compiler.MaxALPNLength,
-		"PROTO_UNCLASSIFIED": protoIDUnclassified,
-		"PROTO_SSH":          protoIDSSH,
-		"PROTO_TLS":          protoIDTLS,
-		"PROTO_HTTP11":       protoIDHTTP11,
-		"PROTO_HTTP2":        protoIDHTTP2,
-		"PROTO_QUIC":         protoIDQUIC,
-		"PROTO_DNS":          protoIDDNS,
-	}
-	for define, goValue := range want {
-		re := regexp.MustCompile(`(?m)^#define\s+` + define + `\s+(\d+)\s*$`)
-		m := re.FindSubmatch(data)
-		if m == nil {
-			t.Fatalf("#define %s not found in bpf/protofilter/maps.h", define)
+	for header, want := range headers {
+		data, err := os.ReadFile("../../../" + header)
+		if err != nil {
+			t.Fatalf("reading %s: %v", header, err)
 		}
-		if got := string(m[1]); got != strconv.Itoa(goValue) {
-			t.Errorf("#define %s = %s, Go constant = %d", define, got, goValue)
+		for define, goValue := range want {
+			re := regexp.MustCompile(`(?m)^#define\s+` + define + `\s+(\d+)\s*$`)
+			m := re.FindSubmatch(data)
+			if m == nil {
+				t.Fatalf("#define %s not found in %s", define, header)
+			}
+			if got := string(m[1]); got != strconv.Itoa(goValue) {
+				t.Errorf("#define %s = %s, Go constant = %d", define, got, goValue)
+			}
 		}
 	}
 }

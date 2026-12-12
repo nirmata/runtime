@@ -12,10 +12,10 @@ import (
 	"github.com/go-logr/logr"
 )
 
-//go:generate go tool bpf2go -target bpfel egressBlock ../../../bpf/egressfilter/probe.c -- -I../../../bpf/include -I../../../bpf/egressfilter
+//go:generate go tool bpf2go -target bpfel egressBlock ../../../bpf/egressfilter/probe.c -- -I../../../bpf/include -I../../../bpf/lib -I../../../bpf/egressfilter
 
 // Flag bit indices in the BPF `flags` array map, mirroring the defines in
-// bpf/egressfilter/maps.h; the C program tests `*f & (1 << IDX)`.
+// bpf/lib/decision.h; the C program tests `*f & (1 << IDX)`.
 const (
 	DEFAULT_DENY = 1
 	// OBSERVE is LEARNING_MODE in the C.

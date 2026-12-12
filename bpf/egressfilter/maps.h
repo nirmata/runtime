@@ -2,11 +2,7 @@
 #include <linux/bpf.h>
 #include <bpf/bpf_helpers.h>
 
-#define DEFAULT_DENY 1
-#define LEARNING_MODE 2
-
-#define DECISION_ALLOW 0
-#define DECISION_DENY 1
+#include "decision.h"
 
 #include <dnsname.h>
 

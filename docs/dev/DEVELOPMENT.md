@@ -261,6 +261,11 @@ and CI checks it.
     such a diff, prove it is BTF-only: `llvm-objdump -d` the old and new objects (the builder
     image ships `llvm-objdump-19`) and state in the PR whether the instruction stream changed
     or only BTF.
+  - Before you copy a constant or struct into a second program, put it in a header under
+    `bpf/lib/` and include it from both. A program reaches `bpf/lib/` through
+    `-I../../../bpf/lib` on its `go:generate` line. `bpf/lib/decision.h` includes nothing, so
+    that programs built on `vmlinux.h` and programs built on `linux/bpf.h` can both include it;
+    keep it that way.
   - Every new BPF program must be registered in the verifier lane: add an entry with an
     instruction budget to the table in `test/e2e/bpfverify_test.go`, which `make test-bpf-verify`
     and the `BPF verifier smoke` CI job load-test on a real kernel.

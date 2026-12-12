@@ -30,8 +30,7 @@ const (
 	KindProtocol Kind = "protocol"
 )
 
-// KernelDecision mirrors the DECISION_ALLOW / DECISION_DENY defines in the C
-// programs; keep the values in sync.
+// KernelDecision mirrors DECISION_ALLOW and DECISION_DENY in bpf/lib/decision.h.
 type KernelDecision uint32
 
 const (
