@@ -1,6 +1,5 @@
 // +build ignore
 
-#define IPPROTO_UDP 17
 #define DNS_PORT 53
 
 #define DNS_FLAG_RESPONSE 0x8000

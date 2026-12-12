@@ -254,7 +254,7 @@ func TestBPFRetiredDomainIDIsReusableWithoutInheritingStaleAttribution(t *testin
 	}
 }
 
-// ipEventKey mirrors `struct ip_event_key` in _cprog/maps.h, which the filter
+// ipEventKey mirrors `struct ip_event_key` in bpf/egressfilter/maps.h, which the filter
 // spells privately. cilium/ebpf rejects a key whose size does not match the
 // loaded map's, so a layout drift fails here rather than corrupting an entry.
 type ipEventKey struct {

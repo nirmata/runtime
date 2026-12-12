@@ -9,7 +9,7 @@ import (
 	"github.com/nirmata/runtime/pkg/runtimeevent"
 )
 
-// Byte layout of `struct dns_query_event` in _cprog/maps.h. Little-endian, in
+// Byte layout of `struct dns_query_event` in bpf/dnsquery/maps.h. Little-endian, in
 // the natural C field order with no internal padding:
 //
 //	off  size  field

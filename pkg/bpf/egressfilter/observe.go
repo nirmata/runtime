@@ -26,7 +26,7 @@ type IPEventKey struct {
 	Domain string
 }
 
-// ipEventKernelKey mirrors `struct ip_event_key` in _cprog/maps.h. cilium/ebpf
+// ipEventKernelKey mirrors `struct ip_event_key` in bpf/egressfilter/maps.h. cilium/ebpf
 // rejects a key whose Go layout does not match the loaded map's BTF key.
 type ipEventKernelKey struct {
 	Family   uint32
@@ -45,7 +45,7 @@ func (e *EgressFilter) ReadIPEvents() (map[IPEventKey]uint32, error) {
 	return readAndResetIPEvents(e.bpfObjs.IpEvents, e.domainNamer())
 }
 
-// egressStatCountMapFull mirrors EGRESS_STAT_COUNT_MAP_FULL in _cprog/maps.h.
+// egressStatCountMapFull mirrors EGRESS_STAT_COUNT_MAP_FULL in bpf/egressfilter/maps.h.
 const egressStatCountMapFull = uint32(0)
 
 // ReadEventsLost reports flows the kernel program could not record because

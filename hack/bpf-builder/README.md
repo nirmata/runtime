@@ -1,6 +1,6 @@
 # bpf-builder
 
-Container image that compiles the eBPF objects under `pkg/bpf/*/_cprog` via
+Container image that compiles the eBPF objects from the C sources under `bpf/` via
 `bpf2go`. Developer hosts (darwin) have no clang with a BPF target, so both
 `make generate-bpf` and the CI drift gate (`make verify-bpf`) run generation
 inside this image.
@@ -19,7 +19,7 @@ regenerated objects together.
 
 ## Why `vmlinux.h` is minimal and committed, not generated
 
-`pkg/bpf/include/vmlinux.h` is a small, hand-maintained header, not
+`bpf/include/vmlinux.h` is a small, hand-maintained header, not
 the output of `bpftool btf dump file /sys/kernel/btf/vmlinux format c`. The
 full dump is ~3 MB / ~153k lines and describes whatever kernel the builder
 host happens to run, so generating it at build time makes the objects differ

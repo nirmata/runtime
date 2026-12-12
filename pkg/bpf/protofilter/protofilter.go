@@ -11,10 +11,10 @@ import (
 	"github.com/go-logr/logr"
 )
 
-//go:generate go tool bpf2go -target bpfel protoClassifier ./_cprog/probe.c -- -I ./_cprog
+//go:generate go tool bpf2go -target bpfel protoClassifier ../../../bpf/protofilter/probe.c -- -I ../../../bpf/lib -I ../../../bpf/protofilter
 
 // Flag bit indices in the BPF `flags` array map, mirroring the defines in
-// _cprog/maps.h; the C program tests `*f & (1 << IDX)`.
+// bpf/lib/decision.h; the C program tests `*f & (1 << IDX)`.
 const (
 	DEFAULT_DENY = 1
 	// OBSERVE is LEARNING_MODE in the C.

@@ -1,4 +1,4 @@
-# Builder image for BPF ELF generation from pkg/bpf/*/_cprog. The pinned clang
+# Builder image for BPF ELF generation from the C sources under bpf/. The pinned clang
 # version is the reproducibility contract: `make verify-bpf` recompiles with
 # this image and fails if the committed objects differ. Go is needed because
 # bpf2go is a `tool` directive in go.mod.

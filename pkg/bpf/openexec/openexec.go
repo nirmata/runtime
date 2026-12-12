@@ -15,7 +15,7 @@ import (
 const (
 	maxPathLen = 128
 	// maxPolicies is the width of the slot mask an entry carries, MAX_POLICIES
-	// in _cprog/maps.h.
+	// in bpf/openexec/maps.h.
 	maxPolicies = 64
 )
 
@@ -28,7 +28,7 @@ const (
 
 // ProgTypes maps each attach target to the PROG_TYPE_* value the kernel
 // programs write into policy_ctx.prog_type to pick the entries map, so these
-// values match _cprog/maps.h and cannot be changed on one side alone.
+// values match bpf/openexec/maps.h and cannot be changed on one side alone.
 var ProgTypes = map[string]int{
 	PROG_TYPE_LSM_OPEN:   0,
 	PROG_TYPE_TRACE_OPEN: 0,
@@ -36,7 +36,7 @@ var ProgTypes = map[string]int{
 	PROG_TYPE_TRACE_EXEC: 1,
 }
 
-// mirrors enum data_type in _cprog/maps.h: the discriminant of every entry in
+// mirrors enum data_type in bpf/openexec/maps.h: the discriminant of every entry in
 // a policy map.
 const (
 	dataTypeAllow       uint32 = 0
@@ -54,7 +54,7 @@ func checkTarget(target string) error {
 	return nil
 }
 
-// entriesMapName returns the map in _cprog/maps.h that holds target's policy
+// entriesMapName returns the map in bpf/openexec/maps.h that holds target's policy
 // entries.
 func entriesMapName(target string) string {
 	if ProgTypes[target] == 0 {
@@ -63,10 +63,10 @@ func entriesMapName(target string) string {
 	return "exec_entries"
 }
 
-//go:generate go tool bpf2go -target bpfel -cflags "-DLSM_FILE_OPEN" lsmDispatcherFileOpen ./_cprog/lsm.dispatcher.c -- -I../include -I./_cprog/include -I./_cprog
-//go:generate go tool bpf2go -target bpfel -cflags "-DLSM_EXEC_CHECK" lsmDispatcherExecCheck ./_cprog/lsm.dispatcher.c -- -I../include -I./_cprog/include -I./_cprog
-//go:generate go tool bpf2go -target bpfel rawTpDispatcherFileOpen ./_cprog/trace.dispatcher.c -- -I../include -I./_cprog/include -I./_cprog
-//go:generate go tool bpf2go -target bpfel runtimePolicy ./_cprog/runtimepolicy.bpf.c -- -I../include -I./_cprog/include -I./_cprog
+//go:generate go tool bpf2go -target bpfel -cflags "-DLSM_FILE_OPEN" lsmDispatcherFileOpen ../../../bpf/openexec/lsm.dispatcher.c -- -I../../../bpf/include -I../../../bpf/lib -I../../../bpf/openexec
+//go:generate go tool bpf2go -target bpfel -cflags "-DLSM_EXEC_CHECK" lsmDispatcherExecCheck ../../../bpf/openexec/lsm.dispatcher.c -- -I../../../bpf/include -I../../../bpf/lib -I../../../bpf/openexec
+//go:generate go tool bpf2go -target bpfel rawTpDispatcherFileOpen ../../../bpf/openexec/trace.dispatcher.c -- -I../../../bpf/include -I../../../bpf/lib -I../../../bpf/openexec
+//go:generate go tool bpf2go -target bpfel runtimePolicy ../../../bpf/openexec/runtimepolicy.bpf.c -- -I../../../bpf/include -I../../../bpf/lib -I../../../bpf/openexec
 
 // A PolicyMap is one policy's view of its hook's shared entries map: every
 // key it programs (allow/deny paths, cgids, flags) carries this policy's slot

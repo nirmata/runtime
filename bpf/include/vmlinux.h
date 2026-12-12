@@ -1,5 +1,5 @@
 /* Minimal, hand-maintained stand-in for a bpftool-generated vmlinux.h, shared
- * by every program under the per-package _cprog directories.
+ * by every program under bpf/.
  *
  * A full `bpftool btf dump file /sys/kernel/btf/vmlinux format c` header is
  * ~3 MB and reflects whatever kernel the builder host happens to run, which

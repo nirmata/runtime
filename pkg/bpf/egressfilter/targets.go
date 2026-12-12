@@ -86,13 +86,13 @@ func ParseTargets(values []string) (prefixes []netip.Prefix, hosts []string, sta
 	return prefixes, hosts, star, rejected
 }
 
-// Address families as `FAMILY_IPV4` and `FAMILY_IPV6` in _cprog/maps.h.
+// Address families as `FAMILY_IPV4` and `FAMILY_IPV6` in bpf/egressfilter/maps.h.
 const (
 	familyIPv4 = 4
 	familyIPv6 = 6
 )
 
-// lpmKey mirrors `struct lpm_key` in _cprog/maps.h. cilium/ebpf rejects a key
+// lpmKey mirrors `struct lpm_key` in bpf/egressfilter/maps.h. cilium/ebpf rejects a key
 // whose Go layout does not match the loaded map's BTF key.
 type lpmKey struct {
 	Prefixlen uint32

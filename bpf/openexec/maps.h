@@ -1,12 +1,11 @@
 #include <vmlinux.h>
 #include <bpf/bpf_helpers.h>
+#include "decision.h"
 
 #define MAX_PATH_LEN 128
 #define MAX_PREFIX_DEPTH 16
 #define EPERM 1
 
-#define DECISION_ALLOW 0
-#define DECISION_DENY 1
 #define PROC_SUPER_MAGIC 0x9fa0
 
 /* width of the policy-slot mask every entry carries as its value */
