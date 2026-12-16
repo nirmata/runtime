@@ -58,8 +58,6 @@ type RuntimePolicyMgr struct {
 }
 
 func (m *RuntimePolicyMgr) Start(ctx context.Context) error {
-	defer m.queue.ShutDown()
-
 	m.factory.Start(ctx.Done())
 	// wait for 30 seconds tops for cache sync
 	timeOut, cancel := context.WithTimeout(ctx, time.Second*30)
@@ -68,10 +66,12 @@ func (m *RuntimePolicyMgr) Start(ctx context.Context) error {
 	if !cache.WaitForCacheSync(timeOut.Done(), m.rpInformer.HasSynced) {
 		return fmt.Errorf("timed out waiting for cache sync")
 	}
+	defer m.queue.ShutDown()
 
 	go wait.UntilWithContext(ctx, m.runWorker, time.Second)
 
 	<-ctx.Done()
+	m.stopAllIntervalThreads()
 	return nil
 }
 
@@ -311,6 +311,7 @@ func (r *RuntimePolicyMgr) syncIntervalThread(ctx context.Context, rp *v1alpha1.
 func (r *RuntimePolicyMgr) handleUpdate(ctx context.Context, rp *v1alpha1.RuntimePolicy) error {
 	compiledRb, err := r.compiler.Compile(*rp)
 	if err != nil {
+		r.stopIntervalThread(string(rp.UID))
 		r.reportCompileFailure(rp, err)
 		return nil
 	}
@@ -345,8 +346,7 @@ func (r *RuntimePolicyMgr) reportCompileFailure(rp *v1alpha1.RuntimePolicy, err 
 	})
 }
 
-func (r *RuntimePolicyMgr) handleDelete(uid string) error {
-	// if there was a re-eval thread running, stop it
+func (r *RuntimePolicyMgr) stopIntervalThread(uid string) {
 	r.threadMu.Lock()
 	if rpwatch, ok := r.rpThreadMap[uid]; ok {
 		delete(r.rpThreadMap, uid)
@@ -355,6 +355,21 @@ func (r *RuntimePolicyMgr) handleDelete(uid string) error {
 		}
 	}
 	r.threadMu.Unlock()
+}
+
+func (r *RuntimePolicyMgr) stopAllIntervalThreads() {
+	r.threadMu.Lock()
+	for uid, rpwatch := range r.rpThreadMap {
+		delete(r.rpThreadMap, uid)
+		if rpwatch.cancel != nil {
+			rpwatch.cancel()
+		}
+	}
+	r.threadMu.Unlock()
+}
+
+func (r *RuntimePolicyMgr) handleDelete(uid string) error {
+	r.stopIntervalThread(uid)
 
 	// the UID is the whole identity a handler needs to drop its state
 	return r.fanOut(&compiler.EvaluationResult{UID: uid}, events.EventTypeDelete)

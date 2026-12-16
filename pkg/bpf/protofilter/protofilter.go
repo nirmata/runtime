@@ -47,6 +47,7 @@ func New(l *logr.Logger) (*ProtoFilter, error) {
 	var zeroKey uint32
 	var zeroVal uint8
 	if err := objs.Flags.Put(&zeroKey, &zeroVal); err != nil {
+		_ = objs.Close()
 		return nil, err
 	}
 
@@ -54,6 +55,15 @@ func New(l *logr.Logger) (*ProtoFilter, error) {
 		logger:  l,
 		bpfObjs: objs,
 	}, nil
+}
+
+func (p *ProtoFilter) Close() error {
+	if p.bpfObjs == nil {
+		return nil
+	}
+	err := p.bpfObjs.Close()
+	p.bpfObjs = nil
+	return err
 }
 
 // AddProtocols programs the allow and deny targets of pair into the BPF maps.

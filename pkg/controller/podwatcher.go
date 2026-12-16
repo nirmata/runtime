@@ -59,8 +59,6 @@ type podWatcher struct {
 }
 
 func (w *podWatcher) Start(ctx context.Context) error {
-	defer w.queue.ShutDown()
-
 	w.factory.Start(ctx.Done())
 	w.nsFactory.Start(ctx.Done())
 
@@ -73,6 +71,7 @@ func (w *podWatcher) Start(ctx context.Context) error {
 	if !cache.WaitForCacheSync(timeOut.Done(), w.informer.HasSynced, w.nsInformer.HasSynced) {
 		return fmt.Errorf("timed out waiting for cache sync")
 	}
+	defer w.queue.ShutDown()
 	w.syncedOnce.Do(func() { close(w.synced) })
 
 	go wait.Until(w.runWorker, time.Second, ctx.Done())

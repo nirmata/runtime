@@ -144,9 +144,17 @@ func NewFilterActivation(ev runtimeevent.Event) FilterActivation {
 // Only the outer map and the event map are copied: the per-kind fact maps under
 // them are shared with a, so neither activation may write through them.
 func (a FilterActivation) WithWouldDeny() FilterActivation {
-	event := maps.Clone(a[eventKey].(map[string]any))
+	var event map[string]any
+	if existing, ok := a[eventKey].(map[string]any); ok {
+		event = maps.Clone(existing)
+	} else {
+		event = make(map[string]any, 1)
+	}
 	event["wouldDeny"] = true
 	out := maps.Clone(a)
+	if out == nil {
+		out = make(FilterActivation, 1)
+	}
 	out[eventKey] = event
 	return out
 }

@@ -349,18 +349,25 @@ func (l *PolicyMap) AddTargets(paths *compiler.AllowDenyPair) ([]compiler.Reject
 func (l *PolicyMap) DeleteTargets(paths *compiler.AllowDenyPair) ([]compiler.RejectedTarget, error) {
 	deny, allow, rejected := parsePair(paths)
 
+	var errs []error
 	for _, key := range deny {
 		if err := l.clear(key); err != nil {
-			l.logger.Error(err, "failed to remove deny path from the policy map")
+			if l.logger != nil {
+				l.logger.Error(err, "failed to remove deny path from the policy map")
+			}
+			errs = append(errs, err)
 		}
 	}
 
 	for _, key := range allow {
 		if err := l.clear(key); err != nil {
-			l.logger.Error(err, "failed to remove allow path from the policy map")
+			if l.logger != nil {
+				l.logger.Error(err, "failed to remove allow path from the policy map")
+			}
+			errs = append(errs, err)
 		}
 	}
-	return rejected, nil
+	return rejected, errors.Join(errs...)
 }
 
 func parsePair(paths *compiler.AllowDenyPair) (deny, allow []*runtimePolicyEntry, rejected []compiler.RejectedTarget) {

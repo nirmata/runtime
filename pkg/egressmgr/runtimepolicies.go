@@ -61,7 +61,7 @@ func (e *EgressManager) rpUpdated(compiledRp *compiler.EvaluationResult) {
 	e.recordTargetsCondition(compiledRp)
 
 	if compiler.IsObserveMode(compiledRp.Mode) {
-		e.observeRpUpdated(currentRp, compiledRp)
+		e.observeRpUpdated(compiledRp)
 		return
 	}
 
@@ -82,13 +82,7 @@ func (e *EgressManager) rpUpdated(compiledRp *compiler.EvaluationResult) {
 	hasProtoDefaultDeny := denyHasStar(toAddProtoPair)
 	protoDefaultDenyRemoved := denyHasStar(toRemoveProtoPair)
 
-	// update the current runtime behavior's information to point to the new compiled behavior data.
-	// the shared pointer itself is never replaced: the pods hold it.
-	currentRp.IPs = compiledRp.IPs
-	currentRp.Protocols = compiledRp.Protocols
-	currentRp.AppliesTo = compiledRp.AppliesTo
-	currentRp.Name = compiledRp.Name
-	currentRp.Mode = compiledRp.Mode
+	e.rps[compiledRp.UID] = compiledRp
 
 	matched := 0
 	for podUid, pod := range e.pods {
@@ -97,6 +91,7 @@ func (e *EgressManager) rpUpdated(compiledRp *compiler.EvaluationResult) {
 			matched++
 		}
 		if _, attached := pod.attachedFilters[compiledRp.UID]; attached {
+			pod.attachedFilters[compiledRp.UID] = compiledRp
 			// there is no diff and rp still matches, do nothing
 			hasDiff := toAddPair.HasEntries() || toRemovePair.HasEntries() ||
 				toAddProtoPair.HasEntries() || toRemoveProtoPair.HasEntries()
@@ -112,16 +107,17 @@ func (e *EgressManager) rpUpdated(compiledRp *compiler.EvaluationResult) {
 				continue
 			}
 
-			// rp matches and there is a diff. add the new ips, delete the old
-			// and update our tracking data structures
+			// rp matches and there is a diff. delete the old targets before adding
+			// the new ones so a canonical-equivalent spelling change does not
+			// delete an entry right after adding it.
 			e.logger.V(2).Info("applying target diff for updated runtime policy", "uid", compiledRp.UID, "podUid", podUid,
 				"toAddAllow", toAddPair.Allow, "toRemoveAllow", toRemovePair.Allow, "toAddDeny", toAddPair.Deny, "toRemoveDeny", toRemovePair.Deny,
 				"toAddProtoAllow", toAddProtoPair.Allow, "toRemoveProtoAllow", toRemoveProtoPair.Allow,
 				"toAddProtoDeny", toAddProtoPair.Deny, "toRemoveProtoDeny", toRemoveProtoPair.Deny)
-			e.addIps(podUid, compiledRp.UID, pod, toAddPair)
 			e.deleteIps(podUid, compiledRp.UID, pod, toRemovePair)
-			e.addProtos(podUid, compiledRp.UID, pod, toAddProtoPair)
+			e.addIps(podUid, compiledRp.UID, pod, toAddPair)
 			e.deleteProtos(podUid, compiledRp.UID, pod, toRemoveProtoPair)
+			e.addProtos(podUid, compiledRp.UID, pod, toAddProtoPair)
 
 			// both operations are idempotent, so repeating them is harmless
 			if hasDefaultDeny {
@@ -148,9 +144,7 @@ func (e *EgressManager) rpUpdated(compiledRp *compiler.EvaluationResult) {
 		// the rp is not attached to that pod. add its ips if it matches
 		if rpMatches {
 			e.logger.V(2).Info("updated runtime policy newly matches pod", "uid", compiledRp.UID, "podUid", podUid)
-			// attach through the shared pointer the manager tracks, never the
-			// incoming generation
-			e.attachPolicy(podUid, pod, currentRp)
+			e.attachPolicy(podUid, pod, compiledRp)
 		}
 	}
 
@@ -160,12 +154,8 @@ func (e *EgressManager) rpUpdated(compiledRp *compiler.EvaluationResult) {
 // observeRpUpdated handles an update of a monitor policy. Nothing is ever
 // programmed for those, so the only work is keeping the attachments in step with
 // the target.
-func (e *EgressManager) observeRpUpdated(currentRp, compiledRp *compiler.EvaluationResult) {
-	currentRp.IPs = compiledRp.IPs
-	currentRp.Protocols = compiledRp.Protocols
-	currentRp.AppliesTo = compiledRp.AppliesTo
-	currentRp.Name = compiledRp.Name
-	currentRp.Mode = compiledRp.Mode
+func (e *EgressManager) observeRpUpdated(compiledRp *compiler.EvaluationResult) {
+	e.rps[compiledRp.UID] = compiledRp
 
 	matched := 0
 	for podUid, pod := range e.pods {
@@ -177,7 +167,9 @@ func (e *EgressManager) observeRpUpdated(currentRp, compiledRp *compiler.Evaluat
 		switch {
 		case matches && !attached:
 			e.logger.V(2).Info("updated observe-mode policy newly matches pod", "uid", compiledRp.UID, "podUid", podUid)
-			e.attachPolicy(podUid, pod, currentRp)
+			e.attachPolicy(podUid, pod, compiledRp)
+		case matches && attached:
+			pod.attachedFilters[compiledRp.UID] = compiledRp
 		case !matches && attached:
 			e.logger.V(2).Info("observe-mode policy stopped matching pod, detaching", "uid", compiledRp.UID, "podUid", podUid)
 			e.detachPolicy(podUid, pod, compiledRp.UID, nil, nil)

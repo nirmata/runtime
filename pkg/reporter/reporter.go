@@ -393,13 +393,16 @@ func setReportOwner(report *openreportsv1alpha1.Report, nodeName string, pod run
 	}
 	report.Labels[LabelManagedBy] = Source
 	report.Labels[LabelNode] = nodeName
-	report.Labels[LabelPodUID] = Sanitize(pod.UID)
-	report.OwnerReferences = []metav1.OwnerReference{{
-		APIVersion: "v1",
-		Kind:       "Pod",
-		Name:       Sanitize(pod.Name),
-		UID:        k8stypes.UID(Sanitize(pod.UID)),
-	}}
+	uid := Sanitize(pod.UID)
+	report.Labels[LabelPodUID] = uid
+	if uid != "" {
+		report.OwnerReferences = []metav1.OwnerReference{{
+			APIVersion: "v1",
+			Kind:       "Pod",
+			Name:       Sanitize(pod.Name),
+			UID:        k8stypes.UID(uid),
+		}}
+	}
 }
 
 func reportConfiguration(max int) *openreportsv1alpha1.ReportConfiguration {

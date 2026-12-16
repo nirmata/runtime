@@ -183,6 +183,8 @@ func (f *fakeFilter) reset() {
 	f.attaches = nil
 }
 
+func (f *fakeFilter) Close() error { return nil }
+
 func (f *fakeFilter) liveAllow() []string      { return sortedKeys(f.allow) }
 func (f *fakeFilter) liveDeny() []string       { return sortedKeys(f.deny) }
 func (f *fakeFilter) liveAllowHosts() []string { return sortedKeys(f.allowHosts) }
@@ -306,6 +308,8 @@ func (f *fakeProtoFilter) ReadProtoEvents() (map[protofilter.ProtoEventKey]uint3
 	f.protoEvents = nil
 	return out, f.readErr
 }
+
+func (f *fakeProtoFilter) Close() error { return nil }
 
 func (f *fakeProtoFilter) liveAllow() []string { return sortedKeys(f.allow) }
 func (f *fakeProtoFilter) liveDeny() []string  { return sortedKeys(f.deny) }

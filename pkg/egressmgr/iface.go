@@ -17,6 +17,7 @@ type egressFilter interface {
 	Attach(cgPath string) ([]link.Link, error)
 	ReadIPEvents() (map[egressfilter.IPEventKey]uint32, error)
 	ReadEventsLost() (uint64, error)
+	Close() error
 }
 
 // the subset of *protofilter.ProtoFilter the manager uses.
@@ -26,4 +27,5 @@ type protoFilter interface {
 	SetFlagIdx(idx uint8, val bool)
 	Attach(cgPath string) (link.Link, error)
 	ReadProtoEvents() (map[protofilter.ProtoEventKey]uint32, error)
+	Close() error
 }

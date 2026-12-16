@@ -59,6 +59,7 @@ func New(l *logr.Logger) (*EgressFilter, error) {
 	var zeroKey uint32
 	var zeroVal uint8
 	if err := objs.Flags.Put(&zeroKey, &zeroVal); err != nil {
+		_ = objs.Close()
 		return nil, err
 	}
 
@@ -68,6 +69,15 @@ func New(l *logr.Logger) (*EgressFilter, error) {
 	}
 
 	return p, nil
+}
+
+func (e *EgressFilter) Close() error {
+	if e.bpfObjs == nil {
+		return nil
+	}
+	err := e.bpfObjs.Close()
+	e.bpfObjs = nil
+	return err
 }
 
 // AddIps programs the allow and deny targets of pair into the BPF maps.

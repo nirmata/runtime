@@ -58,8 +58,18 @@ func NewCompiler(client dynamic.Interface, resolver ServiceResolver) (Compiler, 
 		return nil, err
 	}
 
-	provider := newVariablesProvider(base.CELTypeProvider())
-	env, err := base.Extend(
+	filterEnv, err := newFilterEnv()
+	if err != nil {
+		return nil, err
+	}
+	return &compiler{env: base, filterEnv: filterEnv, resolver: resolver}, nil
+}
+
+func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, error) {
+	// Extend a fresh per-compilation env so variables from one policy never
+	// leak into or race with other compilations.
+	provider := newVariablesProvider(c.env.CELTypeProvider())
+	env, err := c.env.Extend(
 		cel.Variable(variablesKey, VariablesType),
 		cel.CustomTypeProvider(provider),
 	)
@@ -67,15 +77,7 @@ func NewCompiler(client dynamic.Interface, resolver ServiceResolver) (Compiler, 
 		return nil, err
 	}
 
-	filterEnv, err := newFilterEnv()
-	if err != nil {
-		return nil, err
-	}
-	return &compiler{env: env, filterEnv: filterEnv, resolver: resolver}, nil
-}
-
-func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, error) {
-	variables, err := c.compileVariables(rp, c.env, c.env.CELTypeProvider())
+	variables, err := c.compileVariables(rp, env, provider)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +105,7 @@ func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, e
 			if errs := validateBehavior(errPath, b.Network, networkValueErr); len(errs) != 0 {
 				return nil, errs.ToAggregate()
 			}
-			compiledNet, err := c.compileBehavior(b.Network)
+			compiledNet, err := c.compileBehavior(env, b.Network)
 			if err != nil {
 				return nil, field.Invalid(errPath, b.Network, err.Error())
 			}
@@ -115,7 +117,7 @@ func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, e
 			if errs := validateBehavior(errPath, b.Exec, pathValueErr); len(errs) != 0 {
 				return nil, errs.ToAggregate()
 			}
-			compiledExec, err := c.compileBehavior(b.Exec)
+			compiledExec, err := c.compileBehavior(env, b.Exec)
 			if err != nil {
 				return nil, field.Invalid(errPath, b.Exec, err.Error())
 			}
@@ -127,7 +129,7 @@ func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, e
 			if errs := validateBehavior(errPath, b.Open, pathValueErr); len(errs) != 0 {
 				return nil, errs.ToAggregate()
 			}
-			compiledOpen, err := c.compileBehavior(b.Open)
+			compiledOpen, err := c.compileBehavior(env, b.Open)
 			if err != nil {
 				return nil, field.Invalid(errPath, b.Open, err.Error())
 			}
@@ -139,7 +141,7 @@ func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, e
 			if errs := validateProtocolBehavior(errPath, b.Protocol); len(errs) != 0 {
 				return nil, errs.ToAggregate()
 			}
-			compiledProtocol, err := c.compileBehavior(b.Protocol)
+			compiledProtocol, err := c.compileBehavior(env, b.Protocol)
 			if err != nil {
 				return nil, field.Invalid(errPath, b.Protocol, err.Error())
 			}
@@ -152,7 +154,7 @@ func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, e
 			if errs := validateDNSBehavior(errPath, b.DNS, mode); len(errs) != 0 {
 				return nil, errs.ToAggregate()
 			}
-			compiledDNSBehavior, err := c.compileBehavior(b.DNS)
+			compiledDNSBehavior, err := c.compileBehavior(env, b.DNS)
 			if err != nil {
 				return nil, field.Invalid(errPath, b.DNS, err.Error())
 			}
@@ -196,7 +198,7 @@ func (c *compiler) Compile(rp v1alpha1.RuntimePolicy) (*CompiledRuntimePolicy, e
 	}, nil
 }
 
-func (c *compiler) compileBehavior(b *v1alpha1.Behavior) (*compiledBehavior, error) {
+func (c *compiler) compileBehavior(env *cel.Env, b *v1alpha1.Behavior) (*compiledBehavior, error) {
 	cp := &compiledBehavior{
 		pair: &AllowDenyPair{
 			Allow: []string{},
@@ -208,7 +210,7 @@ func (c *compiler) compileBehavior(b *v1alpha1.Behavior) (*compiledBehavior, err
 		// go over the hardcoded values and add them to the pair
 		cp.pair.Deny = append(cp.pair.Deny, b.Deny.Values...)
 		if b.Deny.Expression != "" {
-			ast, compileErr := c.env.Compile(b.Deny.Expression)
+			ast, compileErr := env.Compile(b.Deny.Expression)
 			if compileErr != nil {
 				return nil, compileErr.Err()
 			}
@@ -216,7 +218,7 @@ func (c *compiler) compileBehavior(b *v1alpha1.Behavior) (*compiledBehavior, err
 			if !ast.OutputType().IsExactType(types.NewListType(types.StringType)) {
 				return nil, fmt.Errorf("invalid return type for array")
 			}
-			prog, err := c.env.Program(ast)
+			prog, err := env.Program(ast)
 			if err != nil {
 				return nil, err
 			}
@@ -227,14 +229,14 @@ func (c *compiler) compileBehavior(b *v1alpha1.Behavior) (*compiledBehavior, err
 	if b.Allow != nil {
 		cp.pair.Allow = append(cp.pair.Allow, b.Allow.Values...)
 		if b.Allow.Expression != "" {
-			ast, compileErr := c.env.Compile(b.Allow.Expression)
+			ast, compileErr := env.Compile(b.Allow.Expression)
 			if compileErr != nil {
 				return nil, compileErr.Err()
 			}
 			if !ast.OutputType().IsExactType(types.NewListType(types.StringType)) {
 				return nil, fmt.Errorf("invalid return type for array")
 			}
-			prog, err := c.env.Program(ast)
+			prog, err := env.Program(ast)
 			if err != nil {
 				return nil, err
 			}
