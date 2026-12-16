@@ -316,10 +316,16 @@ func copyLabels(in map[string]string) map[string]string {
 
 // create a map of container names in a pod to container ids
 func containerIDsByName(pod *corev1.Pod) map[string]string {
-	out := make(map[string]string, len(pod.Status.ContainerStatuses))
-	for i := range pod.Status.ContainerStatuses {
-		cs := &pod.Status.ContainerStatuses[i]
-		out[cs.Name] = cs.ContainerID
+	total := len(pod.Status.ContainerStatuses) + len(pod.Status.InitContainerStatuses) + len(pod.Status.EphemeralContainerStatuses)
+	out := make(map[string]string, total)
+	for _, statuses := range [][]corev1.ContainerStatus{
+		pod.Status.ContainerStatuses,
+		pod.Status.InitContainerStatuses,
+		pod.Status.EphemeralContainerStatuses,
+	} {
+		for i := range statuses {
+			out[statuses[i].Name] = statuses[i].ContainerID
+		}
 	}
 	return out
 }

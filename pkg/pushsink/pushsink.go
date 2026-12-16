@@ -154,6 +154,9 @@ func (s *GRPCSink) Run(ctx context.Context) error {
 	for {
 		opened, err := s.stream(ctx, client)
 		if ctx.Err() != nil {
+			if err != nil {
+				s.log.V(0).Error(err, "push sink final stream close failed", "target", s.opts.Target)
+			}
 			s.log.V(2).Info("push sink stopped")
 			return nil
 		}

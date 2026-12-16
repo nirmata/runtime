@@ -206,6 +206,9 @@ func newOpenExecManager(logger logr.Logger, status runtimeevent.PolicyStatusReco
 }
 
 func (l *OpenExecManager) RuntimePolicyEvent(compiledRb *compiler.EvaluationResult, eventType string) error {
+	if compiledRb == nil {
+		return errors.New("openexecmgr: nil evaluation result")
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	switch eventType {
@@ -224,11 +227,16 @@ func (l *OpenExecManager) PodEvent(pod corev1.Pod, nsLabels map[string]string, c
 	defer l.mu.Unlock()
 	switch eventType {
 	case events.EventTypeCreate:
-		// nri may have created the pod from its first container start
-		if _, ok := l.pods[string(pod.UID)]; ok {
-			return l.podUpdated(pod, nsLabels, containers.ExtractCgids(cgInfos))
+		cgids := containers.ExtractCgids(cgInfos)
+		// nri may have created the pod from its first container start before
+		// the informer saw any running container status
+		if pr, ok := l.pods[string(pod.UID)]; ok {
+			if len(cgids) == 0 && len(pr.cgids) > 0 {
+				cgids = pr.cgids
+			}
+			return l.podUpdated(pod, nsLabels, cgids)
 		}
-		l.podCreated(pod, nsLabels, containers.ExtractCgids(cgInfos))
+		l.podCreated(pod, nsLabels, cgids)
 		return nil
 	case events.EventTypeUpdate:
 		return l.podUpdated(pod, nsLabels, containers.ExtractCgids(cgInfos))

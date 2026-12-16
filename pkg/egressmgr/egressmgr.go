@@ -1,6 +1,7 @@
 package egressmgr
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -91,6 +92,9 @@ func NewEgressManager(logger logr.Logger, status runtimeevent.PolicyStatusRecord
 }
 
 func (e *EgressManager) RuntimePolicyEvent(compiledRb *compiler.EvaluationResult, rpEventType string) error {
+	if compiledRb == nil {
+		return errors.New("egressmgr: nil evaluation result")
+	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	switch rpEventType {

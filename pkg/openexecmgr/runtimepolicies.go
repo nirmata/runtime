@@ -170,25 +170,27 @@ func (l *OpenExecManager) rpDeleted(compiledRp *compiler.EvaluationResult) {
 // program, nothing counts those cgids there. Observation is per program type,
 // so a pod another policy still watches for open must stop being watched for
 // exec when the only exec policy detaches.
+func podSoleWatcherForProgType(pod *podRecord, la *openExecAttachment, progType string) bool {
+	// la is still in the pod's set: callers run before the bookkeeping is
+	// torn down, so it has to be skipped by identity
+	for _, attached := range pod.attachedOpenExecs {
+		if attached == la {
+			continue
+		}
+		if _, ok := attached.policyMaps[progType]; ok {
+			return false
+		}
+	}
+	return true
+}
+
 func soleWatcherCgidsForProgType(la *openExecAttachment, progType string) []uint64 {
 	if _, ok := la.policyMaps[progType]; !ok {
 		return nil
 	}
 	var cgids []uint64
 	for _, pod := range la.attachedPods {
-		watchedByAnother := false
-		// la is still in the pod's set: callers run before the bookkeeping is
-		// torn down, so it has to be skipped by identity
-		for _, attached := range pod.attachedOpenExecs {
-			if attached == la {
-				continue
-			}
-			if _, ok := attached.policyMaps[progType]; ok {
-				watchedByAnother = true
-				break
-			}
-		}
-		if !watchedByAnother {
+		if podSoleWatcherForProgType(pod, la, progType) {
 			cgids = append(cgids, pod.cgids...)
 		}
 	}
@@ -325,9 +327,16 @@ func (l *OpenExecManager) syncProgType(rpUID string, la *openExecAttachment, new
 			rejected, err := prog.enf.DeleteTargets(toRemovePair)
 			l.logRejected(rpUID, progType, rejected)
 			if err != nil {
+				if toAddPair.HasEntries() {
+					prog.files = &compiler.AllowDenyPair{
+						Allow: append(append([]string(nil), prog.files.Allow...), toAddPair.Allow...),
+						Deny:  append(append([]string(nil), prog.files.Deny...), toAddPair.Deny...),
+					}
+				}
 				return err
 			}
 		}
+		prog.files = newFiles
 		if err := prog.enf.SetDefaultDeny(denyHasStar(newFiles)); err != nil {
 			return err
 		}
@@ -357,13 +366,11 @@ func (l *OpenExecManager) syncPodAttachment(uid string, la *openExecAttachment) 
 			if ok {
 				// the cgids leave the enforcer before the attachment is dropped
 				l.logger.V(2).Info("pod stopped matching runtime policy, removing cgids", "uid", uid, "podUid", podUid, "cgids", pod.cgids)
-				var stopObserving []uint64
-				if len(pod.attachedOpenExecs) == 1 {
-					stopObserving = pod.cgids
-				}
 				for progType, prog := range la.policyMaps {
 					l.removePodCgids(uid, progType, prog, pod.cgids)
-					l.disableObservation(progType, stopObserving)
+					if podSoleWatcherForProgType(pod, la, progType) {
+						l.disableObservation(progType, pod.cgids)
+					}
 				}
 
 				detach(uid, la, podUid, podAttachment)

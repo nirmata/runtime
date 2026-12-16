@@ -21,6 +21,7 @@ func (e *EgressManager) podCreated(pod corev1.Pod, nsLabels map[string]string, c
 	}
 	pf, err := e.newProtoFilter(&e.logger)
 	if err != nil {
+		_ = filter.Close()
 		return err
 	}
 
@@ -46,6 +47,8 @@ func (e *EgressManager) podCreated(pod corev1.Pod, nsLabels map[string]string, c
 				e.closeLinks(string(pod.UID), attached)
 			}
 			e.closeLinks(string(pod.UID), links)
+			_ = filter.Close()
+			_ = pf.Close()
 			return err
 		}
 		pa.cgs[*cg] = links
@@ -206,6 +209,12 @@ func (e *EgressManager) podDeleted(podUid string) {
 	// ours and outlive it until they are closed
 	for _, links := range pa.cgs {
 		e.closeLinks(podUid, links)
+	}
+	if err := pa.filter.Close(); err != nil {
+		e.logger.Error(err, "failed to close egress filter", "podUid", podUid)
+	}
+	if err := pa.protoFilter.Close(); err != nil {
+		e.logger.Error(err, "failed to close proto filter", "podUid", podUid)
 	}
 	delete(e.pods, podUid)
 	// recomputed after the delete, so a departing pod no longer counts toward

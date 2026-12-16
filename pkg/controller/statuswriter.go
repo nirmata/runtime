@@ -199,6 +199,9 @@ func (s *StatusWriter) RuntimePolicyEvent(res *compiler.EvaluationResult, eventT
 		st.name = res.Name
 	}
 	st.mode = res.Mode
+	// a previous compile failure may have left Applied=False in st.conditions;
+	// clear it now that compilation succeeded so snapshot derives Applied normally.
+	delete(st.conditions, v1alpha1.ConditionApplied)
 	// an availability condition recorded under the other mode has no writer
 	// left to correct it: the managers only record the type matching the
 	// current mode, so it would sit stale in the map forever

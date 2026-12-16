@@ -135,13 +135,16 @@ func (m *Manager) reconcilePod(uid string, ps *podState) error {
 		// attach is idempotent, so this also covers a restarted container
 		// appearing under a new cgroup while the pod stays observed.
 		if err := m.attach(uid, ps); err != nil {
+			if len(ps.cgs) > 0 {
+				ps.observed = true
+			}
 			return err
 		}
 		if !ps.observed {
 			ps.observed = true
 			m.logger.V(2).Info("observing dns queries", "podUid", uid, "cgroups", len(ps.cgs))
 		}
-	case ps.observed:
+	case ps.observed || len(ps.cgs) > 0:
 		if err := m.detach(uid, ps); err != nil {
 			return err
 		}
@@ -151,14 +154,46 @@ func (m *Manager) reconcilePod(uid string, ps *podState) error {
 	return nil
 }
 
-// attach links every not-yet-linked cgroup and admits its id to the gate. A
-// cgroup that is already linked is left alone so repeated updates are cheap.
+// attach links every not-yet-linked cgroup, admits its id to the gate, and
+// retires cgroups that are no longer in ps.cgInfos. A cgroup that is already
+// linked is left alone so repeated updates are cheap.
 func (m *Manager) attach(uid string, ps *podState) error {
-	var (
-		errs  []error
-		cgids []uint64
-	)
+	desired := make(map[containers.ContainerCgroupInfo]struct{}, len(ps.cgInfos))
 	for _, cg := range ps.cgInfos {
+		if cg != nil {
+			desired[*cg] = struct{}{}
+		}
+	}
+
+	var (
+		errs       []error
+		stale      []containers.ContainerCgroupInfo
+		staleCgids []uint64
+	)
+	for cg := range ps.cgs {
+		if _, ok := desired[cg]; !ok {
+			stale = append(stale, cg)
+			staleCgids = append(staleCgids, cg.ID)
+		}
+	}
+	if len(staleCgids) > 0 {
+		if err := m.tracer.DeleteCgids(staleCgids); err != nil {
+			errs = append(errs, err)
+		} else {
+			for _, cg := range stale {
+				if err := ps.cgs[cg].Close(); err != nil {
+					errs = append(errs, err)
+				}
+				delete(ps.cgs, cg)
+			}
+		}
+	}
+
+	var cgids []uint64
+	for _, cg := range ps.cgInfos {
+		if cg == nil {
+			continue
+		}
 		if _, ok := ps.cgs[*cg]; ok {
 			continue
 		}
@@ -193,12 +228,14 @@ func (m *Manager) detach(uid string, ps *podState) error {
 		cgids = append(cgids, cg.ID)
 	}
 
-	var errs []error
 	if len(cgids) > 0 {
 		if err := m.tracer.DeleteCgids(cgids); err != nil {
-			errs = append(errs, err)
+			m.logger.Error(err, "detaching dns observation failed", "podUid", uid)
+			return err
 		}
 	}
+
+	var errs []error
 	for cg, l := range ps.cgs {
 		if err := l.Close(); err != nil {
 			errs = append(errs, err)

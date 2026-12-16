@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"os"
 	"time"
 
@@ -27,6 +29,7 @@ import (
 	"github.com/nirmata/runtime/pkg/services"
 	"github.com/nirmata/runtime/pkg/utils"
 
+	"github.com/go-logr/logr"
 	openreportsv1alpha1 "github.com/openreports/reports-api/apis/openreports.io/v1alpha1"
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/spf13/cobra"
@@ -298,8 +301,7 @@ func runDaemon(cmd *cobra.Command, args []string) error {
 			},
 		})
 		if err != nil {
-			logger.Error(err, "failed to create push sink")
-			os.Exit(1)
+			return fmt.Errorf("failed to create push sink: %w", err)
 		}
 	}
 
@@ -376,8 +378,7 @@ func runDaemon(cmd *cobra.Command, args []string) error {
 	// handler on the resolver, which has to happen before the resolver starts.
 	rpInformer, err := controller.NewRuntimePolicyMgr(cfg, policyHandlers, c, rpCompiler, resolver, sw)
 	if err != nil {
-		logger.Error(err, "failed to create runtime policy informer")
-		os.Exit(1)
+		return fmt.Errorf("failed to create runtime policy informer: %w", err)
 	}
 
 	if metricsAddr != "" {
@@ -402,36 +403,23 @@ func runDaemon(cmd *cobra.Command, args []string) error {
 	// matches: the resolver syncs before the policy informer programs anything.
 	g.Go(func() error { return resolver.Start(ctx) })
 	if !cache.WaitForCacheSync(ctx.Done(), resolver.HasSynced) {
-		logger.Info("service resolver caches did not sync")
-		os.Exit(1)
+		return errors.New("service resolver caches did not sync")
 	}
 
 	g.Go(func() error {
-		for {
-			if err := rpInformer.Start(ctx); err != nil {
-				logger.Error(err, "runtime policy informer error, sleeping 10 seconds and trying again")
-				time.Sleep(time.Second * 10)
-				continue
-			}
-		}
+		return runWithRetry(ctx, logger, "runtime policy informer", rpInformer.Start)
 	})
 
 	// wait for runtime policy cache sync so that when we start the pod informer we have
 	// synced the policies
 	if !cache.WaitForCacheSync(ctx.Done(), rpInformer.HasSynced) {
-		os.Exit(1)
+		return errors.New("runtime policy cache did not sync")
 	}
 
 	// pod informer
 	pw := controller.NewPodWatcher(k8sClient, nodeName, podHandlers, nsHandlers)
 	g.Go(func() error {
-		for {
-			if err := pw.Start(ctx); err != nil {
-				logger.Error(err, "pod watcher error, sleeping 10 seconds then trying again")
-				time.Sleep(time.Second * 10)
-				continue
-			}
-		}
+		return runWithRetry(ctx, logger, "pod watcher", pw.Start)
 	})
 
 	n, err := nri.New(os.Getenv("NRI_SOCKET_PATH"), logger, execMgr, pw.NamespaceLabels)
@@ -477,11 +465,28 @@ func runDaemon(cmd *cobra.Command, args []string) error {
 	}
 
 	if err := g.Wait(); err != nil {
-		logger.Error(err, "failed to wait for informer threads")
-		os.Exit(1)
+		return fmt.Errorf("failed to wait for informer threads: %w", err)
 	}
 
 	return nil
+}
+
+func runWithRetry(ctx context.Context, logger logr.Logger, name string, start func(context.Context) error) error {
+	for {
+		err := start(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		if err == nil {
+			return nil
+		}
+		logger.Error(err, name+" error, sleeping 10 seconds and trying again")
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(10 * time.Second):
+		}
+	}
 }
 
 // findingSinks assembles the monitor's fan-out. Absent sinks are skipped here
